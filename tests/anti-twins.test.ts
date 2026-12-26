@@ -90,3 +90,11 @@ test("mixed clues constrain both sides of the middle region", () => {
     });
     assert.deepEqual(Array.from(solutions(p)), [[1, 1, 2, 3]]);
 });
+
+test("anti-twins compare closed shapes while unrelated edges are unknown", () => {
+    const p = decodePuzzle({ ...base, board: { width: 1, height: 5 } });
+    const state = p.initial.slice();
+    state[1] = Separated;
+    assert.equal(propagate(p, state), false);
+    assert.deepEqual(solve(decodePuzzle(base)), { status: "unique", labels: [1, 2, 2] });
+});

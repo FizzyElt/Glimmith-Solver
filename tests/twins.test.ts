@@ -87,3 +87,22 @@ test("candidate filtering rejects a straight and bent pair before search", () =>
         "unique",
     );
 });
+
+test("minimum area and shape pairs across eight islands have a unique solution", () => {
+    const input = JSON.parse(readFileSync("fixtures/minimum-twins.json", "utf8"));
+    assert.deepEqual(solve(decodePuzzle(input)), {
+        status: "unique",
+        labels: [
+            1, 1, 2, 3, 3, 3, 4, 4, 4, 5, 5, 5, 6, 1, 2, 0, 7, 0, 4, 0, 8, 0, 5, 0, 6, 1, 2, 7, 7,
+            7, 4, 0, 8, 9, 9, 9, 10, 11, 11, 12, 0, 13, 14, 14, 14, 15, 15, 15, 10, 11, 16, 12, 0,
+            13, 17, 18, 14, 19, 20, 20, 10, 11, 16, 13, 13, 13, 17, 18, 14, 19, 21, 21,
+        ],
+    });
+});
+
+test("twins reject an oversized partial region before the rest of the board is decided", () => {
+    const p = decodePuzzle({ ...base, board: { width: 1, height: 6 } });
+    const state = p.initial.slice();
+    state[1] = Joined;
+    assert.equal(propagate(p, state), false);
+});
