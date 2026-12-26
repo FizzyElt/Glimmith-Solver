@@ -102,6 +102,26 @@ export const count = definePlugin(
 - 每題最多由一條規則提供初始 `placements`。其他規則可以用 `ctx.retain(predicate)` 移除不可能的擺法。沒有候選位置來源時，這項操作不會修改狀態。邊或候選集合改變都會觸發新一輪推論。編譯後的約束由所有分支共用，請勿在其中儲存搜尋進度。
 - 驗證時 `labels[cell]` 是從 1 開始的區域編號，缺格為 0。可用 `regions[id - 1]` 取得該區的格子，或用 `shapeOf(cell)` 取得有效格所在區域的標準化形狀。
 
+### 提供搜尋分支
+
+規則可選擇實作 `*suggest(ctx)`。引擎會等所有推論穩定後才收集建議。每次 `yield` 提供一組分支，每個合法解必須恰好符合其中一個分支。漏掉選項可能漏解，選項重疊則可能把唯一解誤判為多解。完整答案仍須通過 `validate`。
+
+例如，若規則要求兩條未知邊的狀態一致，可一次決定兩條邊。
+
+```ts
+*suggest(ctx) {
+    if (ctx.edge(a) !== Unknown || ctx.edge(b) !== Unknown) return;
+    yield {
+        branches: [
+            { assignments: [{ edge: a, value: Joined }, { edge: b, value: Joined }] },
+            { assignments: [{ edge: a, value: Separated }, { edge: b, value: Separated }] },
+        ],
+    };
+}
+```
+
+[分支選擇器](src/engine/branches.ts) 在每個搜尋節點以「每個選項至少能決定的未知邊數 ÷ 選項數」評分。同分時先選選項少的，再選與其他建議共用較多邊的。單邊二分的基準分數是 1/2。拼塊、形狀池與圍欄會提供建議，其餘規則仍可照常推論與驗證。調整策略可能改變多解題的列舉順序。
+
 ### 相容性
 
 既有 JSON、CLI、`decodePuzzle`、`solve` 和 `solutions` 的使用方式不變。TypeScript 的 `Puzzle` 已將 `size`、`pool`、`twins` 和 `antiTwins` 改為 `constraints` 陣列。可用 `constraint.name` 查詢已編譯的規則與線索。若需要修改參數或移除線索，請修改原始 JSON 後重新呼叫 `decodePuzzle`，讓固定邊也同步更新。

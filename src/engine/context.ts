@@ -29,12 +29,6 @@ export class SolverContext {
     readonly #state: Uint8Array;
     #candidates: readonly Placement[] | undefined;
     #regions: ReturnType<typeof components> | undefined;
-    // A rule may offer mutually exclusive, exhaustive placements for one region.
-    branches: readonly Placement[] | undefined;
-    suggestPlacements(options: readonly Placement[]) {
-        if (options.length > 1 && (!this.branches || options.length < this.branches.length))
-            this.branches = options;
-    }
     #revision = 0;
     get revision() {
         return this.#revision;

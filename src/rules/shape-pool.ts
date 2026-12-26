@@ -3,6 +3,7 @@ import { Schema } from "effect";
 import { Joined, Separated, Unknown } from "../engine/model.ts";
 import { definePlugin } from "../engine/plugin.ts";
 import { compilePool, regionKey } from "../shapes.ts";
+import { placementBranch } from "./placement-branch.ts";
 export const shapePool = definePlugin(
     "ShapePool",
     "rules",
@@ -14,6 +15,15 @@ export const shapePool = definePlugin(
         const pool = compilePool(shapes, p.width, p.height, p.active, p.edges);
         return {
             placements: pool.placements,
+            *suggest(ctx) {
+                // Every active cell must be covered by exactly one surviving placement.
+                const byCell = p.active.map((): typeof pool.placements => []);
+                for (const placement of ctx.candidates!)
+                    for (const cell of placement.cells) byCell[cell]!.push(placement);
+                for (const options of byCell) {
+                    if (options.length > 1) yield { branches: options.map(placementBranch) };
+                }
+            },
             validate: ({ regions }) =>
                 regions.every((region) => pool.keys.has(regionKey(region, p.width))),
             propagate(ctx) {

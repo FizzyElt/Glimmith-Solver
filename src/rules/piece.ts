@@ -1,8 +1,11 @@
 import { Schema } from "effect";
 
+import type { BranchContext } from "../engine/branches.ts";
+
 import { Joined, Separated } from "../engine/model.ts";
 import { definePlugin, edgeFields } from "../engine/plugin.ts";
 import { compilePool, maskShapeKey } from "../shapes.ts";
+import { placementBranch } from "./placement-branch.ts";
 
 export const piece = definePlugin(
     "Piece",
@@ -25,19 +28,27 @@ export const piece = definePlugin(
             board.edges,
             cell,
         );
+        function options(ctx: BranchContext) {
+            return (ctx.candidates ?? placements).filter(
+                (p) =>
+                    p.cells.includes(cell) &&
+                    ctx.allows(p) &&
+                    p.inside.every((i) => ctx.edge(i) !== Separated) &&
+                    p.boundary.every((i) => ctx.edge(i) !== Joined),
+            );
+        }
         return {
+            *suggest(ctx) {
+                // The pool already covers this cell when present.
+                if (ctx.candidates) return;
+                const candidates = options(ctx);
+                if (candidates.length > 1) yield { branches: candidates.map(placementBranch) };
+            },
             acceptsPlacement: (p) => !p.cells.includes(cell) || p.key === key,
             validate: (solution) => solution.shapeOf(cell) === key,
             propagate(ctx) {
                 // Only the marked region needs a placement. Other regions may be arbitrary.
-                const candidates = (ctx.candidates ?? placements).filter(
-                    (p) =>
-                        p.cells.includes(cell) &&
-                        ctx.allows(p) &&
-                        p.inside.every((i) => ctx.edge(i) !== Separated) &&
-                        p.boundary.every((i) => ctx.edge(i) !== Joined),
-                );
-                ctx.suggestPlacements(candidates);
+                const candidates = options(ctx);
                 const first = candidates[0];
                 if (!first) return false;
                 for (const i of first.inside)

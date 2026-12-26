@@ -82,6 +82,6 @@ test("shape pruning agrees with exhaustive partitions for every partial 2x2 boar
         ).filter((labels) =>
             labels.every((id) => [1, 3].includes(labels.filter((c) => c === id).length)),
         );
-        assert.deepEqual(Array.from(solutions(p)), expected);
+        assert.deepEqual(Array.from(solutions(p)).sort(), expected.sort());
     }
 });

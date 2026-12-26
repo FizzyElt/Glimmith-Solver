@@ -1,4 +1,5 @@
 import type { Placement } from "../shapes.ts";
+import type { BranchContext, BranchSuggestion } from "./branches.ts";
 import type { SolverContext } from "./context.ts";
 
 export const Unknown = 0;
@@ -26,6 +27,7 @@ export interface Constraint {
     readonly name: string;
     readonly placements?: readonly Placement[];
     acceptsPlacement?(placement: Placement): boolean;
+    suggest?(ctx: BranchContext): Iterable<BranchSuggestion>;
     propagate?(ctx: SolverContext): boolean;
     validate(solution: Solution): boolean;
 }

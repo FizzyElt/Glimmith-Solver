@@ -1,5 +1,7 @@
 import { Schema } from "effect";
 
+import type { BranchContext, EdgeAssignment } from "../engine/branches.ts";
+
 import { Joined, Separated, Unknown } from "../engine/model.ts";
 import { definePlugin, edgeFields } from "../engine/plugin.ts";
 
@@ -42,22 +44,41 @@ export const palisade = definePlugin(
             for (const [side, i] of sides.entries()) if (i < 0 || border(i)) actual |= 1 << side;
             return rotations.has(actual);
         };
+        function* compatibleRotations(ctx: BranchContext) {
+            for (const rotation of rotations) {
+                const compatible = sides.every((i, side) => {
+                    const value = i < 0 ? Separated : ctx.edge(i);
+                    return (
+                        value === Unknown || value === (rotation & (1 << side) ? Separated : Joined)
+                    );
+                });
+                if (!compatible) continue;
+                yield rotation;
+            }
+        }
         return {
+            *suggest(ctx) {
+                const branches = [];
+                for (const rotation of compatibleRotations(ctx)) {
+                    const assignments: EdgeAssignment[] = [];
+                    for (const [side, edge] of sides.entries()) {
+                        if (edge >= 0 && ctx.edge(edge) === Unknown)
+                            assignments.push({
+                                edge,
+                                value: rotation & (1 << side) ? Separated : Joined,
+                            });
+                    }
+                    branches.push({ assignments });
+                }
+                if (branches.length > 1) yield { branches };
+            },
             validate: ({ state }) => matches((i) => state[i] === Separated),
             acceptsPlacement: (p) =>
                 !p.cells.includes(cell) || matches((i) => p.boundary.includes(i)),
             propagate(ctx) {
                 let common = 15,
                     possible = 0;
-                for (const rotation of rotations) {
-                    const compatible = sides.every((i, side) => {
-                        const value = i < 0 ? Separated : ctx.edge(i);
-                        return (
-                            value === Unknown ||
-                            value === (rotation & (1 << side) ? Separated : Joined)
-                        );
-                    });
-                    if (!compatible) continue;
+                for (const rotation of compatibleRotations(ctx)) {
                     common &= rotation;
                     possible |= rotation;
                 }

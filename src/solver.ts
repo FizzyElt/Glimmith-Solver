@@ -1,6 +1,7 @@
 import type { Puzzle } from "./engine/model.ts";
 
-import { Joined, Separated, Unknown } from "./engine/model.ts";
+import { selectBranches } from "./engine/branches.ts";
+import { Unknown } from "./engine/model.ts";
 import { propagateState } from "./propagate.ts";
 import { validate } from "./validate.ts";
 
@@ -10,25 +11,17 @@ export function* solutions(p: Puzzle): Generator<number[]> {
         const state = stack.pop()!;
         const ctx = propagateState(p, state);
         if (!ctx) continue;
-        if (ctx.branches) {
-            for (const placement of ctx.branches) {
-                const child = state.slice();
-                for (const i of placement.inside) child[i] = Joined;
-                for (const i of placement.boundary) child[i] = Separated;
-                stack.push(child);
-            }
-            continue;
-        }
         const edge = state.indexOf(Unknown);
         if (edge === -1) {
             const labels = validate(p, state);
             if (labels) yield labels;
             continue;
         }
-        const other = state.slice();
-        other[edge] = Separated;
-        state[edge] = Joined;
-        stack.push(other, state);
+        for (const branch of selectBranches(ctx, p.constraints, edge)) {
+            const child = state.slice();
+            for (const { edge, value } of branch.assignments) child[edge] = value;
+            stack.push(child);
+        }
     }
 }
 
