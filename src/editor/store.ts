@@ -50,7 +50,7 @@ export function validateDraft(d: Draft): string | null {
 }
 
 export function hasGlobalRules(d: Draft): boolean {
-    return Boolean(d.limit || d.rectangle || d.mismatch || d.mixing || d.solitary || d.pool || d.shapes.length);
+    return Boolean(d.limit || d.rectangle || d.mismatch || d.mixing || d.differentiation || d.solitary || d.pool || d.shapes.length);
 }
 
 function withDraft(
@@ -322,7 +322,7 @@ export function createEditorStore(initialDraft: Draft = fromJSON(mixed)) {
                 withDraft(ctx, { ...ctx.draft, rectangle: event.rectangle }, true),
             toggleRule: (
                 ctx,
-                event: { rule: "mismatch" | "mixing" | "solitary" | "pool" },
+                event: { rule: "mismatch" | "mixing" | "differentiation" | "solitary" | "pool" },
             ): EditorContext =>
                 withDraft(ctx, { ...ctx.draft, [event.rule]: !ctx.draft[event.rule] }, true),
             setShapes: (ctx, event: { shapes: string[][] }): EditorContext =>
@@ -342,6 +342,7 @@ export function createEditorStore(initialDraft: Draft = fromJSON(mixed)) {
                         rectangle: null,
                         mismatch: false,
                         mixing: false,
+                        differentiation: false,
                         solitary: false,
                         pool: false,
                         shapes: [],
@@ -362,6 +363,7 @@ export function createEditorStore(initialDraft: Draft = fromJSON(mixed)) {
                         pool: false,
                         mismatch: false,
                         mixing: false,
+                        differentiation: false,
                         solitary: false,
                         rectangle: null,
                         shapes: [],

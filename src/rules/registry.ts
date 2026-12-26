@@ -1,4 +1,5 @@
 import { area } from "./area.ts";
+import { differentiation } from "./differentiation.ts";
 import { mismatch } from "./mismatch.ts";
 import { mixing } from "./mixing.ts";
 import { palisade } from "./palisade.ts";
@@ -12,6 +13,7 @@ import { solitary } from "./solitary.ts";
 
 export const plugins = [
     area,
+    differentiation,
     solitary,
     palisade,
     mismatch,

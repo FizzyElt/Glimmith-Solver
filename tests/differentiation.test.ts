@@ -1,0 +1,83 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+
+import { fromJSON, toJSON } from "../src/editor/model.ts";
+import { propagate } from "../src/propagate.ts";
+import { decodePuzzle, Joined } from "../src/puzzle.ts";
+import { solutions, solve } from "../src/solver.ts";
+
+const rule = { _tag: "Differentiation" };
+const base = { version: 1, board: { width: 3, height: 2 }, rules: [rule], clues: [], givens: [] };
+
+test("the illustrated partition requires different adjacent areas", () => {
+    const input = JSON.parse(readFileSync("fixtures/differentiation.json", "utf8"));
+    const draft = fromJSON(input);
+    assert.ok(draft.differentiation && !draft.mixing);
+    assert.equal(solve(decodePuzzle({ ...input, rules: [] })).status, "multiple");
+    assert.deepEqual(solve(decodePuzzle(toJSON(draft))), {
+        status: "unique",
+        labels: [1, 2, 2, 1, 3, 2, 4, 5, 5, 6, 6, 6],
+    });
+});
+
+test("adjacent straight and bent triominoes satisfy Mixing but not Differentiation", () => {
+    const input = JSON.parse(readFileSync("fixtures/anti-twins.json", "utf8"));
+    const rules = [...input.rules, { _tag: "RegionSize", size: 3 }, { _tag: "Mixing" }];
+    assert.notEqual(solve(decodePuzzle({ ...input, rules })).status, "unsatisfiable");
+    assert.equal(
+        solve(decodePuzzle({ ...input, rules: [...rules, rule] })).status,
+        "unsatisfiable",
+    );
+});
+
+test("diagonal contact and disconnected islands allow equal areas", () => {
+    for (const mask of [["#.", ".#"], ["##.##"]]) {
+        const input = { ...base, board: { width: mask[0]!.length, height: mask.length, mask } };
+        const size = mask.length === 2 ? 1 : 2;
+        assert.equal(
+            solve(
+                decodePuzzle({
+                    ...input,
+                    rules: [rule, { _tag: "RegionRange", min: size, max: size }],
+                }),
+            ).status,
+            "unique",
+        );
+    }
+});
+
+test("equal numbers force a join and twins force a contradiction", () => {
+    const p = decodePuzzle({
+        ...base,
+        clues: [0, 1].map((x) => ({ _tag: "Area", cell: [x, 0], size: 3 })),
+    });
+    const state = p.initial.slice();
+    assert.ok(propagate(p, state));
+    assert.equal(state[0], Joined);
+    const twins = decodePuzzle({
+        ...base,
+        clues: [{ _tag: "Twins", cell: [0, 0], direction: "Right" }],
+    });
+    assert.equal(propagate(twins, twins.initial.slice()), false);
+});
+
+test("all 3x2 partitions agree with independent area checks with and without a pool", () => {
+    for (const rules of [
+        [],
+        [{ _tag: "ShapePool", shapes: [["#"], ["##"], ["###"], ["##", "#."]] }],
+        [{ _tag: "Rectangle" }],
+    ]) {
+        const p = decodePuzzle({ ...base, rules });
+        const expected = [...solutions(p)].filter((labels) => {
+            const size = (i: number) => labels.filter((v) => v === labels[i]).length;
+            return p.edges.every(({ a, b }) => labels[a] === labels[b] || size(a) !== size(b));
+        });
+        for (const extra of [[], [{ _tag: "Mixing" }]]) {
+            const actual = [
+                ...solutions(decodePuzzle({ ...base, rules: [...rules, rule, ...extra] })),
+            ];
+            assert.deepEqual(actual.sort(), expected.sort());
+        }
+    }
+});

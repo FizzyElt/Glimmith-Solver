@@ -1,12 +1,18 @@
 import { Schema } from "effect";
 
 import { type Constraint, Unknown } from "../engine/model.ts";
-import { definePlugin, positive } from "../engine/plugin.ts";
+import { type Compiler, definePlugin, positive } from "../engine/plugin.ts";
+// With a fixed size, adjacent regions can never differ in area.
+const fixedSizes = new WeakSet<Compiler>();
+export function hasFixedSize(compiler: Compiler) {
+    return fixedSizes.has(compiler);
+}
+
 export const regionSize = definePlugin(
     "RegionSize",
     "rules",
     Schema.Struct({ _tag: Schema.Literal("RegionSize"), size: positive }),
-    ({ size }) => bounds(size, size),
+    ({ size }, compiler) => bounds(compiler, size, size),
 );
 
 export const regionRange = definePlugin(
@@ -17,14 +23,15 @@ export const regionRange = definePlugin(
         min: Schema.optionalKey(positive),
         max: Schema.optionalKey(positive),
     }),
-    ({ min, max }) => {
+    ({ min, max }, compiler) => {
         if (min === undefined && max === undefined) throw new Error("請設定面積下限或上限");
-        return bounds(min ?? 1, max ?? Number.MAX_SAFE_INTEGER);
+        return bounds(compiler, min ?? 1, max ?? Number.MAX_SAFE_INTEGER);
     },
 );
 
-function bounds(min: number, max: number): Omit<Constraint, "name"> {
+function bounds(compiler: Compiler, min: number, max: number): Omit<Constraint, "name"> {
     if (min > max) throw new Error("範圍下限不可大於上限");
+    if (min === max) fixedSizes.add(compiler);
     const accepts = (n: number) => n >= min && n <= max;
     return {
         acceptsPlacement: (c) => accepts(c.cells.length),

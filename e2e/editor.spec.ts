@@ -406,3 +406,18 @@ test("solve rectangle and solitary clues without enabling a shape pool", async (
     await page.getByRole("button", { name: "求解" }).click();
     await expect(page.getByRole("status")).toContainText("唯一解");
 });
+
+test("enable and clear differentiation, then load and solve the example", async ({ page }) => {
+    await page.goto("/");
+    await openSettings(page);
+    const toggle = page.getByRole("switch", { name: "差異化", exact: true });
+    const clear = page.getByRole("button", { name: "清除全域規則" });
+    await toggle.click();
+    await expect(toggle).toBeChecked();
+    await clear.click();
+    await expect(toggle).not.toBeChecked();
+    await page.locator("input[type=file]").setInputFiles("fixtures/differentiation.json");
+    await expect(toggle).toBeChecked();
+    await page.getByRole("button", { name: "求解" }).click();
+    await expect(page.getByRole("status")).toContainText("唯一解");
+});

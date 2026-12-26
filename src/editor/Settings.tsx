@@ -361,6 +361,16 @@ export function Settings() {
                     <div {...stylex.props(s.small)}>共邊的區域必須形狀不同</div>
                     <div {...stylex.props(s.divider)} />
                     <div {...stylex.props(s.row, s.between)}>
+                        差異化
+                        <Toggle
+                            label="差異化"
+                            on={d.differentiation}
+                            click={() => editorStore.trigger.toggleRule({ rule: "differentiation" })}
+                        />
+                    </div>
+                    <div {...stylex.props(s.small)}>共邊的區域必須面積不同</div>
+                    <div {...stylex.props(s.divider)} />
+                    <div {...stylex.props(s.row, s.between)}>
                         獨居
                         <Toggle
                             label="獨居"

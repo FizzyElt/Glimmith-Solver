@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "board": {
+    "width": 3,
+    "height": 4
+  },
+  "rules": [
+    {
+      "_tag": "Differentiation"
+    }
+  ],
+  "clues": [
+    {
+      "_tag": "Area",
+      "cell": [
+        0,
+        0
+      ],
+      "size": 2
+    },
+    {
+      "_tag": "Area",
+      "cell": [
+        1,
+        1
+      ],
+      "size": 1
+    },
+    {
+      "_tag": "Area",
+      "cell": [
+        0,
+        2
+      ],
+      "size": 1
+    },
+    {
+      "_tag": "Area",
+      "cell": [
+        1,
+        2
+      ],
+      "size": 2
+    }
+  ],
+  "givens": []
+}
