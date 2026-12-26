@@ -1,0 +1,12 @@
+{
+    "version": 1,
+    "board": { "width": 3, "height": 3 },
+    "rules": [{ "_tag": "RegionSize", "size": 3 }],
+    "clues": [],
+    "givens": [
+        { "cell": [0, 0], "direction": "Right", "state": "Joined" },
+        { "cell": [1, 0], "direction": "Right", "state": "Separated" },
+        { "cell": [1, 2], "direction": "Right", "state": "Joined" },
+        { "cell": [0, 2], "direction": "Right", "state": "Joined" }
+    ]
+}
