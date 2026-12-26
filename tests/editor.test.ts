@@ -2,7 +2,14 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { test } from "node:test";
 
-import { addShape, fromJSON, resize, toJSON } from "../src/editor/model.ts";
+import {
+    addShape,
+    canCycleTool,
+    cycleToolVariant,
+    fromJSON,
+    resize,
+    toJSON,
+} from "../src/editor/model.ts";
 import { decodePuzzle } from "../src/puzzle.ts";
 import { solutions } from "../src/solver.ts";
 
@@ -36,4 +43,41 @@ test("shape drawing trims padding and rejects empty, disconnected and equivalent
     assert.deepEqual(pool, [["#..", "###"]]);
     for (const rows of [[".."], ["#.#"], ["..#", "###"], ["##", "#.", "#."]])
         assert.throws(() => addShape(pool, rows));
+});
+
+test("tool variant cycling wraps across boundary symbols, rose windows and palisade patterns", () => {
+    assert.equal(canCycleTool("Twins"), true);
+    assert.equal(canCycleTool("AntiTwins"), true);
+    assert.equal(canCycleTool("red"), true);
+    assert.equal(canCycleTool("palisade"), true);
+    for (const tool of ["cell", "Separated", "Joined", "area", "piece", "erase"] as const) {
+        assert.equal(canCycleTool(tool), false);
+        assert.equal(cycleToolVariant(tool, "corner", 1), null);
+    }
+
+    assert.deepEqual(cycleToolVariant("Twins", "corner", 1), {
+        tool: "AntiTwins",
+        pattern: "corner",
+    });
+    assert.deepEqual(cycleToolVariant("AntiTwins", "corner", -1), {
+        tool: "Twins",
+        pattern: "corner",
+    });
+
+    assert.deepEqual(cycleToolVariant("red", "corner", 1), { tool: "green", pattern: "corner" });
+    assert.deepEqual(cycleToolVariant("red", "corner", -1), { tool: "purple", pattern: "corner" });
+    assert.deepEqual(cycleToolVariant("purple", "corner", 1), { tool: "red", pattern: "corner" });
+
+    assert.deepEqual(cycleToolVariant("palisade", "corner", 1), {
+        tool: "palisade",
+        pattern: "opposite",
+    });
+    assert.deepEqual(cycleToolVariant("palisade", "none", -1), {
+        tool: "palisade",
+        pattern: "full",
+    });
+    assert.deepEqual(cycleToolVariant("palisade", "full", 1), {
+        tool: "palisade",
+        pattern: "none",
+    });
 });

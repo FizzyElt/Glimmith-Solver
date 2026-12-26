@@ -227,6 +227,17 @@ export function Board({
                     <SymbolIcon same={mark === "Twins"} size={34} />
                 </g>,
             );
+        if (lit && !outer && (tool === "Twins" || tool === "AntiTwins") && mark !== tool)
+            symbols.push(
+                <g
+                    key={"preview-" + key}
+                    transform={`translate(${cx - 17} ${cy - 17})`}
+                    opacity={0.45}
+                    pointerEvents="none"
+                >
+                    <SymbolIcon same={tool === "Twins"} size={34} />
+                </g>,
+            );
         if (mark === "Joined")
             symbols.push(
                 <path
@@ -287,6 +298,17 @@ export function Board({
                         <FenceIcon pattern={fence} size={52} />
                     </g>,
                 );
+            if (lit && on && tool === "palisade" && fence !== pattern)
+                symbols.push(
+                    <g
+                        key={"preview-fence" + i}
+                        transform={`translate(${x * 80 + 14} ${y * 80 + 14})`}
+                        opacity={0.45}
+                        pointerEvents="none"
+                    >
+                        <FenceIcon pattern={pattern} size={52} />
+                    </g>,
+                );
             const shape = draft.pieces[[x, y].join(",")];
             if (shape) {
                 const scale = 48 / Math.max(2, shape.length, shape[0]!.length);
@@ -323,6 +345,17 @@ export function Board({
                 symbols.push(
                     <g key={"rose" + i} transform={`translate(${x * 80 + 20},${y * 80 + 20})`}>
                         <RoseIcon kind={kind} size={40} />
+                    </g>,
+                );
+            if (lit && on && isRose(tool) && kind !== tool)
+                symbols.push(
+                    <g
+                        key={"preview-rose" + i}
+                        transform={`translate(${x * 80 + 21},${y * 80 + 21})`}
+                        opacity={0.45}
+                        pointerEvents="none"
+                    >
+                        <RoseIcon kind={tool} size={38} />
                     </g>,
                 );
             cells.push(

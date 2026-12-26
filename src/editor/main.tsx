@@ -18,7 +18,7 @@ import {
     Minus,
     Trash2,
 } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "@fontsource-variable/noto-sans-tc";
 
@@ -29,7 +29,7 @@ import type { Draft, Tool } from "./model.ts";
 import mixed from "../../fixtures/mixed.json" with { type: "json" };
 import { kinds } from "../rules/rose-window.ts";
 import { Board, RoseIcon, SymbolIcon } from "./Board.tsx";
-import { fromJSON, toJSON } from "./model.ts";
+import { canCycleTool, cycleToolVariant, fromJSON, toJSON } from "./model.ts";
 import { FencePicker, FenceIcon, names } from "./Palisade.tsx";
 import { roseLabels } from "./roses.ts";
 import { Settings } from "./Settings.tsx";
@@ -65,9 +65,61 @@ function App() {
     const [answer, show] = useState<ReturnType<typeof solve> | null>(null);
     const [busy, setBusy] = useState(false);
     const worker = useRef<Worker | null>(null),
-        file = useRef<HTMLInputElement>(null);
+        file = useRef<HTMLInputElement>(null),
+        stage = useRef<HTMLDivElement>(null),
+        wheel = useRef({ sum: 0, time: 0 });
     const past = useRef<Draft[]>([]),
         future = useRef<Draft[]>([]);
+    useEffect(() => {
+        if (busy || answer || !canCycleTool(tool)) return;
+        const step = (delta: 1 | -1) => {
+            const next = cycleToolVariant(tool, pattern, delta);
+            if (!next) return;
+            if (next.tool !== tool) select(next.tool);
+            if (next.pattern !== pattern) setPattern(next.pattern);
+        };
+        const onWheel = (e: WheelEvent) => {
+            if (e.ctrlKey || document.querySelector("dialog[open]")) return;
+            const raw = Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
+            if (!raw) return;
+            e.preventDefault();
+            const scale = e.deltaMode === 1 ? 40 : e.deltaMode === 2 ? 120 : 1;
+            const delta = raw * scale;
+            const now = performance.now();
+            if (now - wheel.current.time > 250 || Math.sign(delta) !== Math.sign(wheel.current.sum))
+                wheel.current.sum = 0;
+            wheel.current.time = now;
+            wheel.current.sum += delta;
+            if (Math.abs(wheel.current.sum) < 40) return;
+            const dir = wheel.current.sum > 0 ? 1 : -1;
+            wheel.current.sum = 0;
+            step(dir);
+        };
+        const onKeyDown = (e: KeyboardEvent) => {
+            if (e.altKey || e.ctrlKey || e.metaKey || document.querySelector("dialog[open]"))
+                return;
+            const target = e.target as HTMLElement | null;
+            if (
+                target &&
+                (target.tagName === "INPUT" ||
+                    target.tagName === "TEXTAREA" ||
+                    target.tagName === "SELECT" ||
+                    target.isContentEditable)
+            )
+                return;
+            if (e.key === "[" || e.key === "]") {
+                e.preventDefault();
+                step(e.key === "]" ? 1 : -1);
+            }
+        };
+        const el = stage.current;
+        el?.addEventListener("wheel", onWheel, { passive: false });
+        window.addEventListener("keydown", onKeyDown);
+        return () => {
+            el?.removeEventListener("wheel", onWheel);
+            window.removeEventListener("keydown", onKeyDown);
+        };
+    }, [answer, busy, pattern, tool]);
     function reset() {
         worker.current?.terminate();
         worker.current = null;
@@ -303,7 +355,7 @@ function App() {
                             </button>
                         </div>
                     </div>
-                    <div {...stylex.props(s.stage)}>
+                    <div ref={stage} {...stylex.props(s.stage)}>
                         <Board
                             pattern={pattern}
                             draft={d}
@@ -334,7 +386,12 @@ function App() {
                                     <MousePointer2 size={15} />
                                     {tool === "palisade"
                                         ? names[pattern] + " · 點擊格子放置，方向可旋轉"
-                                        : tools.find((t) => t[0] === tool)?.[3]}{" "}
+                                        : tools.find((t) => t[0] === tool)?.[3]}
+                                    {canCycleTool(tool)
+                                        ? tool === "palisade"
+                                            ? " · 滾輪 / [ ] 切換形狀"
+                                            : " · 滾輪 / [ ] 切換符號"
+                                        : ""}{" "}
                                     · 右鍵清除標記
                                 </>
                             ))}

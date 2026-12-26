@@ -1,11 +1,49 @@
-import type { Pattern } from "../rules/palisade.ts";
-import type { RoseKind } from "../rules/rose-window.ts";
-
 import { decodePuzzle } from "../puzzle.ts";
+import { patternNames, type Pattern } from "../rules/palisade.ts";
+import { kinds, type RoseKind } from "../rules/rose-window.ts";
 import { maskShapeKey } from "../shapes.ts";
 
 export type Mark = "Twins" | "AntiTwins" | "Joined" | "Separated";
 export type Tool = RoseKind | Mark | "palisade" | "area" | "piece" | "cell" | "erase";
+export const boundaryTools = ["Twins", "AntiTwins"] as const;
+
+export function canCycleTool(tool: Tool): boolean {
+    return (
+        tool === "Twins" ||
+        tool === "AntiTwins" ||
+        tool === "palisade" ||
+        kinds.some((kind) => kind === tool)
+    );
+}
+
+export function cycleToolVariant(
+    tool: Tool,
+    pattern: Pattern,
+    step: 1 | -1,
+): { tool: Tool; pattern: Pattern } | null {
+    if (tool === "Twins" || tool === "AntiTwins") {
+        const index = boundaryTools.indexOf(tool);
+        return {
+            tool: boundaryTools[(index + step + boundaryTools.length) % boundaryTools.length]!,
+            pattern,
+        };
+    }
+    const roseIndex = kinds.findIndex((kind) => kind === tool);
+    if (roseIndex >= 0) {
+        return {
+            tool: kinds[(roseIndex + step + kinds.length) % kinds.length]!,
+            pattern,
+        };
+    }
+    if (tool === "palisade") {
+        const index = patternNames.indexOf(pattern);
+        return {
+            tool,
+            pattern: patternNames[(index + step + patternNames.length) % patternNames.length]!,
+        };
+    }
+    return null;
+}
 export interface Draft {
     areas: Record<string, number>;
     fences: Record<string, Pattern>;

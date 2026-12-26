@@ -278,3 +278,43 @@ test("toggle solitary, reset and solve the three-symbol example", async ({ page 
     await page.getByRole("button", { name: "求解" }).click();
     await expect(page.getByRole("status")).toContainText("唯一解");
 });
+
+test("cycle boundary symbols, rose windows and palisade patterns with wheel and brackets", async ({
+    page,
+}) => {
+    await page.goto("/");
+    const button = (name: string) => page.getByRole("button", { name, exact: true });
+    const board = page.getByLabel("盤面", { exact: true });
+    const center = await board.evaluate((el) => {
+        const p = new DOMPoint(40, 40).matrixTransform((el as SVGSVGElement).getScreenCTM()!);
+        return { x: p.x, y: p.y };
+    });
+
+    await button("雙生").click();
+    await page.mouse.move(center.x, center.y);
+    await page.mouse.wheel(0, 100);
+    await expect(button("異生")).toHaveAttribute("aria-pressed", "true");
+    await page.mouse.wheel(0, -100);
+    await expect(button("雙生")).toHaveAttribute("aria-pressed", "true");
+
+    await button("紅圓窗").click();
+    await page.mouse.wheel(0, 100);
+    await expect(button("綠菱窗")).toHaveAttribute("aria-pressed", "true");
+    await page.keyboard.press("[");
+    await expect(button("紅圓窗")).toHaveAttribute("aria-pressed", "true");
+    await page.keyboard.press("[");
+    await expect(button("紫六角窗")).toHaveAttribute("aria-pressed", "true");
+
+    await button("圍欄").click();
+    await expect(button("相鄰兩邊")).toHaveAttribute("aria-pressed", "true");
+    await page.mouse.wheel(0, 100);
+    await expect(button("相對兩邊")).toHaveAttribute("aria-pressed", "true");
+    await page.keyboard.press("]");
+    await expect(button("三邊")).toHaveAttribute("aria-pressed", "true");
+    await page.mouse.click(center.x, center.y);
+    await expect(board.locator('g[aria-label="圍欄：三邊"]')).toHaveCount(1);
+
+    await button("格子").click();
+    await page.mouse.wheel(0, 100);
+    await expect(button("格子")).toHaveAttribute("aria-pressed", "true");
+});
