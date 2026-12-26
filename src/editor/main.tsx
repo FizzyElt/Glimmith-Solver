@@ -245,8 +245,7 @@ function App() {
                                         mismatch: false,
                                         mixing: false,
                                         shapes: [],
-                                        size: null,
-                                        range: null,
+                                        limit: null,
                                     })
                                 }
                             >

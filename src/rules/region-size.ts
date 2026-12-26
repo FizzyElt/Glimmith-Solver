@@ -12,8 +12,15 @@ export const regionSize = definePlugin(
 export const regionRange = definePlugin(
     "RegionRange",
     "rules",
-    Schema.Struct({ _tag: Schema.Literal("RegionRange"), min: positive, max: positive }),
-    ({ min, max }) => bounds(min, max),
+    Schema.Struct({
+        _tag: Schema.Literal("RegionRange"),
+        min: Schema.optionalKey(positive),
+        max: Schema.optionalKey(positive),
+    }),
+    ({ min, max }) => {
+        if (min === undefined && max === undefined) throw new Error("請設定面積下限或上限");
+        return bounds(min ?? 1, max ?? Number.MAX_SAFE_INTEGER);
+    },
 );
 
 function bounds(min: number, max: number): Omit<Constraint, "name"> {

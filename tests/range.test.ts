@@ -12,7 +12,7 @@ const range = (min: number, max: number) => ({ _tag: "RegionRange", min, max });
 test("screenshot has a unique solution with all three permitted sizes", () => {
     const input = JSON.parse(readFileSync("fixtures/range.json", "utf8"));
     const draft = fromJSON(input);
-    assert.deepEqual(draft.range, { min: 3, max: 5 });
+    assert.deepEqual(draft.limit, { _tag: "RegionRange", min: 3, max: 5 });
     assert.deepEqual(solve(decodePuzzle(toJSON(draft))), {
         status: "unique",
         labels: [
@@ -48,4 +48,28 @@ test("check each island and respect pool, fixed size and area clues", () => {
 test("invalid intervals fail to decode", () => {
     for (const rule of [range(0, 3), range(2, 1), range(1, 1.5), range(-1, 2)])
         assert.throws(() => decodePuzzle({ ...base, rules: [rule] }));
+});
+
+test("one-sided limits round trip and agree with exhaustive partitions", () => {
+    const all = [...solutions(decodePuzzle(base))];
+    for (let n = 1; n <= 7; n++)
+        for (const key of ["min", "max"]) {
+            const rules = [{ _tag: "RegionRange", [key]: n }];
+            const input = toJSON(fromJSON({ ...base, rules }));
+            assert.deepEqual(input.rules, rules);
+            const expected = all.filter((labels) =>
+                labels.every((id) => {
+                    const size = labels.filter((v) => v === id).length;
+                    return key === "min" ? size >= n : size <= n;
+                }),
+            );
+            assert.deepEqual([...solutions(decodePuzzle(input))].sort(), expected.sort());
+        }
+    assert.throws(() => decodePuzzle({ ...base, rules: [{ _tag: "RegionRange" }] }));
+});
+
+test("legacy fixed and range settings merge only when compatible", () => {
+    const fixed = { _tag: "RegionSize", size: 3 };
+    assert.deepEqual(toJSON(fromJSON({ ...base, rules: [range(2, 4), fixed] })).rules, [fixed]);
+    assert.throws(() => fromJSON({ ...base, rules: [fixed, range(4, 5)] }), /衝突/);
 });

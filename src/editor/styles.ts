@@ -148,6 +148,18 @@ export const s = stylex.create({
         borderRadius: 18,
     },
     split: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, marginBlock: 16 },
+    select: {
+        backgroundColor: "#303445",
+        colorScheme: "dark",
+        borderRadius: 8,
+        paddingInline: 10,
+        height: 34,
+        color: "#d9dbea",
+        borderStyle: "none",
+        fontFamily: "inherit",
+        fontSize: 14,
+        cursor: "pointer",
+    },
     step: {
         display: "flex",
         alignItems: "center",

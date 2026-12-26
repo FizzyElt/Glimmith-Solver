@@ -36,7 +36,7 @@ test("solve, draw and round trip", async ({ page }) => {
         const p = await spot(i + 1, 0.5);
         await page.mouse.click(p.x, p.y);
     }
-    await page.getByRole("switch", { name: "固定面積" }).click();
+    await page.getByLabel("面積限制").selectOption("fixed");
     await page.getByRole("switch", { name: "形狀池" }).click();
     await click("新增形狀");
     for (const i of [1, 2, 8]) await click("形狀格 " + i);
@@ -228,8 +228,8 @@ test("mixing toggle, import and solve with area clues", async ({ page }) => {
 
 test("edit inclusive range and solve the piece example", async ({ page }) => {
     await page.goto("/");
-    const toggle = page.getByRole("switch", { name: "範圍", exact: true });
-    await toggle.click();
+    const mode = page.getByLabel("面積限制");
+    await mode.selectOption("range");
     const min = page.getByLabel("最少格數", { exact: true });
     const max = page.getByLabel("最多格數", { exact: true });
     await expect(min).toHaveValue("3");
@@ -238,11 +238,30 @@ test("edit inclusive range and solve the piece example", async ({ page }) => {
     await min.press("Enter");
     await expect(max).toHaveValue("6");
     await page.getByRole("button", { name: "新盤面" }).click();
-    await expect(toggle).not.toBeChecked();
+    await expect(mode).toHaveValue("none");
     await page.locator("input[type=file]").setInputFiles("fixtures/range.json");
-    await expect(toggle).toBeChecked();
+    await expect(mode).toHaveValue("range");
     await expect(min).toHaveValue("3");
     await expect(max).toHaveValue("5");
     await page.getByRole("button", { name: "求解" }).click();
     await expect(page.getByRole("status")).toContainText("唯一解");
+});
+
+test("switch between one-sided limits and restore the exported minimum", async ({ page }) => {
+    await page.goto("/");
+    const mode = page.getByLabel("面積限制");
+    const min = page.getByLabel("最少格數", { exact: true });
+    const max = page.getByLabel("最多格數", { exact: true });
+    await mode.selectOption("min");
+    await expect(min).toHaveValue("2");
+    await expect(max).toHaveCount(0);
+    const download = page.waitForEvent("download");
+    await page.getByRole("button", { name: "匯出 JSON" }).click();
+    const file = await (await download).path();
+    await mode.selectOption("max");
+    await expect(min).toHaveCount(0);
+    await expect(max).toHaveValue("5");
+    await page.locator("input[type=file]").setInputFiles(file);
+    await expect(mode).toHaveValue("min");
+    await expect(min).toHaveValue("2");
 });

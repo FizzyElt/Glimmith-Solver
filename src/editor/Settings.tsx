@@ -172,7 +172,25 @@ export function ShapeDialog({
     );
 }
 
+const defaults: Record<string, Draft["limit"]> = {
+    fixed: { _tag: "RegionSize", size: 3 },
+    range: { _tag: "RegionRange", min: 3, max: 5 },
+    min: { _tag: "RegionRange", min: 2 },
+    max: { _tag: "RegionRange", max: 5 },
+};
+
 export function Settings({ draft: d, update }: { draft: Draft; update: (d: Draft) => void }) {
+    const limit = d.limit;
+    const setLimit = (limit: Draft["limit"]) => update({ ...d, limit });
+    const mode = !limit
+        ? "none"
+        : limit._tag === "RegionSize"
+          ? "fixed"
+          : limit.min === undefined
+            ? "max"
+            : limit.max === undefined
+              ? "min"
+              : "range";
     const [drawing, open] = useState(false);
     const w = d.rows[0]!.length,
         h = d.rows.length;
@@ -199,47 +217,58 @@ export function Settings({ draft: d, update }: { draft: Draft; update: (d: Draft
                     <Shapes size={18} />
                     全域規則
                 </h2>
-                <div {...stylex.props(s.row, s.between)}>
-                    固定面積
-                    <Toggle
-                        label="固定面積"
-                        on={!!d.size}
-                        click={() => update({ ...d, size: d.size ? null : 3 })}
+                <label {...stylex.props(s.row, s.between)}>
+                    面積限制
+                    <select
+                        {...stylex.props(s.select)}
+                        aria-label="面積限制"
+                        value={mode}
+                        onChange={(e) => setLimit(defaults[e.target.value] ?? null)}
+                    >
+                        <option value="none">無限制</option>
+                        <option value="fixed">固定面積</option>
+                        <option value="range">範圍</option>
+                        <option value="min">至少</option>
+                        <option value="max">至多</option>
+                    </select>
+                </label>
+                {limit?._tag === "RegionSize" && (
+                    <Step
+                        label="每區格數"
+                        value={limit.size}
+                        set={(size) => setLimit({ ...limit, size })}
                     />
-                </div>
-                {d.size ? (
-                    <Step label="每區格數" value={d.size} set={(size) => update({ ...d, size })} />
-                ) : (
-                    <div {...stylex.props(s.small)}>每個區域包含相同格數</div>
                 )}
-                <div {...stylex.props(s.divider)} />
-                <div {...stylex.props(s.row, s.between)}>
-                    範圍
-                    <Toggle
-                        label="範圍"
-                        on={!!d.range}
-                        click={() => update({ ...d, range: d.range ? null : { min: 3, max: 5 } })}
-                    />
-                </div>
-                {d.range && (
-                    <div {...stylex.props(s.split)}>
-                        <Step
-                            label="最少格數"
-                            value={d.range.min}
-                            set={(min) =>
-                                update({ ...d, range: { min, max: Math.max(min, d.range!.max) } })
-                            }
-                        />
-                        <Step
-                            label="最多格數"
-                            value={d.range.max}
-                            set={(max) =>
-                                update({ ...d, range: { min: Math.min(max, d.range!.min), max } })
-                            }
-                        />
+                {limit?._tag === "RegionRange" && (
+                    <div {...stylex.props(mode === "range" && s.split)}>
+                        {limit.min !== undefined && (
+                            <Step
+                                label="最少格數"
+                                value={limit.min}
+                                set={(min) =>
+                                    setLimit(
+                                        limit.max === undefined
+                                            ? { ...limit, min }
+                                            : { ...limit, min, max: Math.max(min, limit.max) },
+                                    )
+                                }
+                            />
+                        )}
+                        {limit.max !== undefined && (
+                            <Step
+                                label="最多格數"
+                                value={limit.max}
+                                set={(max) =>
+                                    setLimit(
+                                        limit.min === undefined
+                                            ? { ...limit, max }
+                                            : { ...limit, max, min: Math.min(max, limit.min) },
+                                    )
+                                }
+                            />
+                        )}
                     </div>
                 )}
-                <div {...stylex.props(s.small)}>每區格數須在範圍內，含上下限</div>
                 <div {...stylex.props(s.divider)} />
                 <div {...stylex.props(s.row, s.between)}>
                     相異
