@@ -3,7 +3,7 @@ import { Schema } from "effect";
 import { definePlugin, edgeFields } from "../engine/plugin.ts";
 import { symbolSets } from "./symbol-sets.ts";
 
-export const kinds = ["red", "green", "blue", "yellow", "purple"] as const;
+export const kinds = ["red", "blue", "yellow", "green", "purple"] as const;
 export type RoseKind = (typeof kinds)[number];
 
 export const roseWindow = definePlugin(

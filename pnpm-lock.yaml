@@ -191,6 +191,9 @@ importers:
       '@stylexjs/stylex':
         specifier: ^0.19.2
         version: 0.19.2
+      '@xstate/store-react':
+        specifier: ^2.1.0
+        version: 2.1.0(react@19.3.1)
       effect:
         specifier: ^4.2.2
         version: 4.2.2
@@ -726,6 +729,19 @@ packages:
     engines: {node: '>=16.20.0'}
     cpu: [x64]
     os: [win32]
+
+  '@xstate/store-react@2.1.0':
+    resolution: {integrity: sha512-pKuPpgSvWF7BWJ6U2/sJC5/CpmcDQ9W8sQgZr/kgZ6zpjmTCoqvfStN/Q99wWnAcx2aDUZMf08aCMyZI7GmQHQ==}
+    peerDependencies:
+      react: ^18.0.0 || ^19.0.0
+
+  '@xstate/store@4.3.0':
+    resolution: {integrity: sha512-Zoe4h8aqsSZLV8KRmwdpfYbfkmHrfZZunKLAB09xz5LwfPQRKyZhDBnQiTaXV3nKe0defaDg+L2N0XHcsa60AQ==}
+    peerDependencies:
+      xstate: ^5.0.0
+    peerDependenciesMeta:
+      xstate:
+        optional: true
 
   acorn@8.19.2:
     resolution: {integrity: sha512-UlXz1bm+5jr58+6wbIbp2doUeFW8j+aQzLQjdP5o3jymYJ4GzQcYgqEKrMXG+4GSaQ3UB6pF6TmtxQwLmLq6gA==}
@@ -1415,6 +1431,15 @@ snapshots:
 
   '@typescript/typescript-win32-x64@7.1.2':
     optional: true
+
+  '@xstate/store-react@2.1.0(react@19.3.1)':
+    dependencies:
+      '@xstate/store': 4.3.0
+      react: 19.3.1
+    transitivePeerDependencies:
+      - xstate
+
+  '@xstate/store@4.3.0': {}
 
   acorn@8.19.2: {}
 

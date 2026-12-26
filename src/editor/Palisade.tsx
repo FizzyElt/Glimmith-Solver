@@ -1,6 +1,8 @@
 import * as stylex from "@stylexjs/stylex";
+import { useSelector } from "@xstate/store-react";
 
 import { patterns, patternNames, type Pattern } from "../rules/palisade.ts";
+import { editorStore } from "./store.ts";
 import { s } from "./styles.ts";
 
 export const names: Record<Pattern, string> = {
@@ -37,13 +39,8 @@ export function FenceIcon({ pattern, size = 24 }: { pattern: Pattern; size?: num
     );
 }
 
-export function FencePicker({
-    pattern,
-    select,
-}: {
-    pattern: Pattern;
-    select: (p: Pattern) => void;
-}) {
+export function FencePicker() {
+    const pattern = useSelector(editorStore, (snap) => snap.context.pattern);
     return (
         <div {...stylex.props(s.fences)} role="group" aria-label="圍欄形狀">
             {patternNames.map((p) => (
@@ -53,9 +50,9 @@ export function FencePicker({
                     aria-pressed={p === pattern}
                     title={names[p]}
                     aria-label={names[p]}
-                    onClick={() => select(p)}
+                    onClick={() => editorStore.trigger.setPattern({ pattern: p })}
                 >
-                    <FenceIcon pattern={p} size={29} />
+                    <FenceIcon pattern={p} size={28} />
                 </button>
             ))}
         </div>

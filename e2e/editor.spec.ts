@@ -1,5 +1,28 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 import { readFile } from "node:fs/promises";
+
+async function openSettings(page: Page) {
+    const toggle = page.getByRole("button", { name: "設定", exact: true });
+    if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
+}
+
+test("canvas layout has no outer scrollbar and toggles settings drawer", async ({ page }) => {
+    await page.goto("/");
+    const overflow = await page.evaluate(() => ({
+        scrollHeight: document.documentElement.scrollHeight,
+        clientHeight: document.documentElement.clientHeight,
+        scrollWidth: document.documentElement.scrollWidth,
+        clientWidth: document.documentElement.clientWidth,
+    }));
+    expect(overflow.scrollHeight).toBe(overflow.clientHeight);
+    expect(overflow.scrollWidth).toBe(overflow.clientWidth);
+
+    await expect(page.getByRole("complementary", { name: "設定面板" })).toHaveCount(0);
+    await openSettings(page);
+    await expect(page.getByRole("complementary", { name: "設定面板" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("complementary", { name: "設定面板" })).toHaveCount(0);
+});
 
 test("solve, draw and round trip", async ({ page }) => {
     await page.goto("/");
@@ -28,14 +51,17 @@ test("solve, draw and round trip", async ({ page }) => {
     await page.mouse.down();
     await page.mouse.move(b.x, b.y, { steps: 10 });
     await page.mouse.up();
+    await openSettings(page);
     await expect(page.getByText("28 / 30")).toBeVisible();
     await page.getByTitle("復原").click();
     await expect(page.getByText("30 / 30")).toBeVisible();
+    await click("關閉設定");
     for (const [i, name] of ["分隔線", "連接線", "雙生", "異生"].entries()) {
         await click(name);
         const p = await spot(i + 1, 0.5);
         await page.mouse.click(p.x, p.y);
     }
+    await openSettings(page);
     await page.getByLabel("面積限制").selectOption("fixed");
     await page.getByRole("switch", { name: "形狀池" }).click();
     await click("新增形狀");
@@ -58,11 +84,21 @@ test("solve, draw and round trip", async ({ page }) => {
     await expect(status).toContainText("無解");
 });
 
-test("small screens keep the board and settings in reach", async ({ page }) => {
+test("small screens keep the board and settings in reach without outer scrollbars", async ({
+    page,
+}) => {
     await page.setViewportSize({ width: 375, height: 812 });
     await page.goto("/");
     await expect(page.locator("main")).toHaveCSS("display", "grid");
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
+    const overflow = await page.evaluate(() => ({
+        scrollHeight: document.documentElement.scrollHeight,
+        clientHeight: document.documentElement.clientHeight,
+        scrollWidth: document.documentElement.scrollWidth,
+        clientWidth: document.documentElement.clientWidth,
+    }));
+    expect(overflow.scrollWidth).toBe(375);
+    expect(overflow.scrollHeight).toBe(overflow.clientHeight);
+    await openSettings(page);
     await page.getByLabel("增加寬度").click();
     await expect(page.getByText("36 / 36")).toBeVisible();
 });
@@ -93,7 +129,7 @@ test("place all five rose window kinds and solve", async ({ page }) => {
     const click = (name: string) => page.getByRole("button", { name, exact: true }).click();
     await click("新盤面");
     const board = page.getByLabel("盤面", { exact: true });
-    for (const [i, name] of ["紅圓窗", "綠菱窗", "藍方窗", "黃星窗", "紫六角窗"].entries()) {
+    for (const [i, name] of ["紅圓窗", "藍方窗", "黃三角窗", "綠菱窗", "紫六角窗"].entries()) {
         await click(name);
         const point = await board.evaluate((el, index) => {
             const p = new DOMPoint(40 + 80 * index, 40).matrixTransform(
@@ -141,6 +177,7 @@ test("edit a piece, solve the sample, erase and redraw", async ({ page }) => {
 
 test("toggle global mismatch and restore it on import", async ({ page }) => {
     await page.goto("/");
+    await openSettings(page);
     const toggle = page.getByRole("switch", { name: "相異", exact: true });
     await toggle.click();
     await page.getByRole("button", { name: "求解" }).click();
@@ -223,6 +260,7 @@ test("place, edit, solve and erase an area number", async ({ page }) => {
 
 test("mixing toggle, import and solve with area clues", async ({ page }) => {
     await page.goto("/");
+    await openSettings(page);
     const toggle = page.getByRole("switch", { name: "混合", exact: true });
     await toggle.click();
     await expect(toggle).toBeChecked();
@@ -236,6 +274,7 @@ test("mixing toggle, import and solve with area clues", async ({ page }) => {
 
 test("edit inclusive range and solve the piece example", async ({ page }) => {
     await page.goto("/");
+    await openSettings(page);
     const mode = page.getByLabel("面積限制");
     await mode.selectOption("range");
     const min = page.getByLabel("最少格數", { exact: true });
@@ -257,6 +296,7 @@ test("edit inclusive range and solve the piece example", async ({ page }) => {
 
 test("switch between one-sided limits and restore the exported minimum", async ({ page }) => {
     await page.goto("/");
+    await openSettings(page);
     const mode = page.getByLabel("面積限制");
     const min = page.getByLabel("最少格數", { exact: true });
     const max = page.getByLabel("最多格數", { exact: true });
@@ -276,6 +316,7 @@ test("switch between one-sided limits and restore the exported minimum", async (
 
 test("toggle solitary, reset and solve the three-symbol example", async ({ page }) => {
     await page.goto("/");
+    await openSettings(page);
     const toggle = page.getByRole("switch", { name: "獨居", exact: true });
     await toggle.click();
     await expect(toggle).toBeChecked();
@@ -293,7 +334,6 @@ test("cycle boundary symbols, rose windows and palisade patterns with wheel and 
     await page.goto("/");
     const button = (name: string) => page.getByRole("button", { name, exact: true });
     const board = page.getByLabel("盤面", { exact: true });
-    // Picking a tool can scroll the page or expand the fence picker.
     const center = () =>
         board.evaluate((el) => {
             const p = new DOMPoint(40, 40).matrixTransform((el as SVGSVGElement).getScreenCTM()!);
@@ -310,7 +350,7 @@ test("cycle boundary symbols, rose windows and palisade patterns with wheel and 
     await button("紅圓窗").click();
     await board.hover();
     await page.mouse.wheel(0, 100);
-    await expect(button("綠菱窗")).toHaveAttribute("aria-pressed", "true");
+    await expect(button("藍方窗")).toHaveAttribute("aria-pressed", "true");
     await page.keyboard.press("[");
     await expect(button("紅圓窗")).toHaveAttribute("aria-pressed", "true");
     await page.keyboard.press("[");
@@ -331,10 +371,12 @@ test("cycle boundary symbols, rose windows and palisade patterns with wheel and 
     await board.hover();
     await page.mouse.wheel(0, 100);
     await expect(button("格子")).toHaveAttribute("aria-pressed", "true");
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
 });
 
 test("rectangle modes are exclusive and survive JSON round trip", async ({ page }) => {
     await page.goto("/");
+    await openSettings(page);
     const mode = page.getByLabel("矩形限制");
     await expect(mode).toHaveValue("none");
     await mode.selectOption("Rectangle");
@@ -353,6 +395,7 @@ test("rectangle modes are exclusive and survive JSON round trip", async ({ page 
 
 test("solve rectangle and solitary clues without enabling a shape pool", async ({ page }) => {
     await page.goto("/");
+    await openSettings(page);
     await page.locator("input[type=file]").setInputFiles("fixtures/rectangle-solitary.json");
     await expect(page.getByLabel("矩形限制")).toHaveValue("Rectangle");
     await expect(page.getByRole("switch", { name: "形狀池", exact: true })).not.toBeChecked();

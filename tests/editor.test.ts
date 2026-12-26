@@ -13,6 +13,7 @@ import {
     stepAreaValue,
     toJSON,
 } from "../src/editor/model.ts";
+import { createEditorStore } from "../src/editor/store.ts";
 import { decodePuzzle } from "../src/puzzle.ts";
 import { solutions } from "../src/solver.ts";
 
@@ -67,7 +68,7 @@ test("tool variant cycling wraps across boundary symbols, rose windows and palis
         pattern: "corner",
     });
 
-    assert.deepEqual(cycleToolVariant("red", "corner", 1), { tool: "green", pattern: "corner" });
+    assert.deepEqual(cycleToolVariant("red", "corner", 1), { tool: "blue", pattern: "corner" });
     assert.deepEqual(cycleToolVariant("red", "corner", -1), { tool: "purple", pattern: "corner" });
     assert.deepEqual(cycleToolVariant("purple", "corner", 1), { tool: "red", pattern: "corner" });
 
@@ -101,4 +102,58 @@ test("area brush helpers clamp values, compose multi-digit input and skip holes"
     assert.equal(moveActiveCell(rows, "0,0", 1, 0), "2,0");
     assert.equal(moveActiveCell(rows, "2,0", 1, 0), null);
     assert.equal(moveActiveCell(rows, "0,0", 0, 1), "0,1");
+});
+
+test("editor store manages tools, mutations, history and settings drawer cleanly", () => {
+    const store = createEditorStore(
+        fromJSON({
+            version: 1,
+            board: { width: 3, height: 2 },
+            rules: [],
+            clues: [],
+            givens: [],
+        }),
+    );
+
+    assert.equal(store.get().context.settingsOpen, false);
+    store.trigger.toggleSettings();
+    assert.equal(store.get().context.settingsOpen, true);
+
+    store.trigger.toggleCell({ x: 0, y: 0, on: false, pushHistory: true });
+    assert.equal(store.get().context.draft.rows[0], ".##");
+    assert.equal(store.get().context.past.length, 1);
+
+    store.trigger.undo();
+    assert.equal(store.get().context.draft.rows[0], "###");
+    assert.equal(store.get().context.future.length, 1);
+
+    store.trigger.redo();
+    assert.equal(store.get().context.draft.rows[0], ".##");
+
+    store.trigger.selectTool({ tool: "area" });
+    store.trigger.applyCellSymbol({ location: "1,0", erase: false, pushHistory: true });
+    assert.equal(store.get().context.draft.areas["1,0"], 3);
+    assert.equal(store.get().context.selectedArea, "1,0");
+
+    store.trigger.typeAreaDigit({ digit: "1", now: 100 });
+    store.trigger.typeAreaDigit({ digit: "2", now: 200 });
+    assert.equal(store.get().context.draft.areas["1,0"], 12);
+    assert.equal(store.get().context.areaValue, 12);
+
+    store.trigger.cycleVariant({ delta: -1 });
+    assert.equal(store.get().context.areaValue, 5);
+
+    store.trigger.toggleRule({ rule: "mismatch" });
+    store.trigger.setRectangle({ rectangle: "Rectangle" });
+    store.trigger.setLimit({ limit: { _tag: "RegionSize", size: 3 } });
+    assert.equal(store.get().context.draft.mismatch, true);
+
+    store.trigger.clearGlobalRules();
+    assert.equal(store.get().context.draft.mismatch, false);
+    assert.equal(store.get().context.draft.rectangle, null);
+    assert.equal(store.get().context.draft.limit, null);
+
+    store.trigger.undo();
+    assert.equal(store.get().context.draft.mismatch, true);
+    assert.equal(store.get().context.draft.rectangle, "Rectangle");
 });

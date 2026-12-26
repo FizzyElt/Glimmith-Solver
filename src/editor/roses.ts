@@ -2,9 +2,9 @@ import { kinds, type RoseKind } from "../rules/rose-window.ts";
 
 export const roseLabels = {
     red: "紅圓窗",
-    green: "綠菱窗",
     blue: "藍方窗",
-    yellow: "黃星窗",
+    yellow: "黃三角窗",
+    green: "綠菱窗",
     purple: "紫六角窗",
 } satisfies Record<RoseKind, string>;
 

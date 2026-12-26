@@ -1,14 +1,14 @@
 import * as stylex from "@stylexjs/stylex";
+import { useSelector } from "@xstate/store-react";
 import { useRef, useState } from "react";
 
-import type { Pattern } from "../rules/palisade.ts";
 import type { RoseKind } from "../rules/rose-window.ts";
-import type { Draft, Tool } from "./model.ts";
 
-import { addShape, id, resize } from "./model.ts";
+import { addShape, id } from "./model.ts";
 import { FenceIcon, names } from "./Palisade.tsx";
 import { isRose } from "./roses.ts";
 import { ShapeDialog } from "./Settings.tsx";
+import { editorStore, getActiveAreaCell } from "./store.ts";
 import { s } from "./styles.ts";
 
 export function SymbolIcon({ same, size = 21 }: { same: boolean; size?: number }) {
@@ -50,24 +50,31 @@ export function RoseIcon({ kind, size = 21 }: { kind: RoseKind; size?: number })
     }[kind];
     return (
         <svg width={size} height={size} viewBox="0 0 40 40" aria-hidden>
-            <g fill={color} stroke="#121829" strokeWidth="2.5">
+            <g fill={color} stroke="#121829" strokeWidth="2.5" strokeLinejoin="round">
                 {kind === "red" ? (
                     <circle cx="20" cy="20" r="18" />
                 ) : kind === "green" ? (
                     <path d="M20 1L39 20L20 39L1 20Z" />
                 ) : kind === "yellow" ? (
-                    <path d="M20 2L26 13L38 15L29 24L31 37L20 31L9 37L11 24L2 15L14 13Z" />
+                    <path d="M20 3L38 36H2Z" />
                 ) : kind === "purple" ? (
                     <path d="M11 4H29L38 20L29 36H11L2 20Z" />
                 ) : (
                     <rect x="3" y="3" width="34" height="34" rx="4" />
                 )}
             </g>
-            <path fill="#192137" d="M20 4L24 16L36 20L24 24L20 36L16 24L4 20L16 16Z" />
+            <path
+                fill="#192137"
+                d={
+                    kind === "yellow"
+                        ? "M20 13L23 22L31 25L23 28L20 34L17 28L9 25L17 22Z"
+                        : "M20 4L24 16L36 20L24 24L20 36L16 24L4 20L16 16Z"
+                }
+            />
             <circle
                 cx="20"
-                cy="20"
-                r="5"
+                cy={kind === "yellow" ? 25 : 20}
+                r={kind === "yellow" ? 4.2 : 5}
                 fill={kind === "red" ? "#ffdc85" : "white"}
                 stroke="#192137"
                 strokeWidth="2"
@@ -75,28 +82,18 @@ export function RoseIcon({ kind, size = 21 }: { kind: RoseKind; size?: number })
         </svg>
     );
 }
-export function Board({
-    draft,
-    pattern,
-    areaValue,
-    selectedArea,
-    onSelectArea,
-    tool,
-    change,
-    labels,
-}: {
-    draft: Draft;
-    pattern: Pattern;
-    areaValue: number;
-    selectedArea: string | null;
-    onSelectArea: (location: string | null) => void;
-    tool: Tool;
-    change: (d: Draft, start: boolean) => void;
-    labels: number[] | undefined;
-}) {
-    const { rows, marks } = draft,
-        w = rows[0]!.length,
-        h = rows.length;
+
+export function Board() {
+    const draft = useSelector(editorStore, (snap) => snap.context.draft);
+    const pattern = useSelector(editorStore, (snap) => snap.context.pattern);
+    const areaValue = useSelector(editorStore, (snap) => snap.context.areaValue);
+    const selectedArea = useSelector(editorStore, (snap) => getActiveAreaCell(snap.context));
+    const tool = useSelector(editorStore, (snap) => snap.context.tool);
+    const labels = useSelector(editorStore, (snap) => snap.context.answer?.labels);
+
+    const { rows, marks } = draft;
+    const w = rows[0]!.length;
+    const h = rows.length;
     const [editing, edit] = useState<string | null>(null);
     const [hover, setHover] = useState("");
     const drag = useRef<{ on: boolean; erase: boolean; seen: Set<string> } | null>(null);
@@ -105,6 +102,7 @@ export function Board({
         symbols: React.ReactNode[] = [],
         ticks = [];
     const active = (x: number, y: number) => rows[y]?.[x] === "#";
+
     function point(event: React.PointerEvent<SVGSVGElement>, start: boolean) {
         if (labels || !event.isPrimary) return;
         const matrix = event.currentTarget.getScreenCTM();
@@ -159,46 +157,18 @@ export function Board({
                 }
                 return;
             }
-            if (tool === "area" && !stroke.erase) {
-                onSelectArea(location);
-                if (
-                    draft.areas[location] === areaValue &&
-                    !draft.roses[location] &&
-                    !draft.pieces[location] &&
-                    !draft.fences[location]
-                )
-                    return;
-            } else if (stroke.erase && selectedArea === location) {
-                onSelectArea(null);
-            }
-            const areas = { ...draft.areas };
-            if (tool === "area" && !stroke.erase) areas[location] = areaValue;
-            else delete areas[location];
-            const fences = { ...draft.fences };
-            if (tool === "palisade" && !stroke.erase) fences[location] = pattern;
-            else delete fences[location];
-            const pieces = { ...draft.pieces };
-            delete pieces[location];
-            const roses = { ...draft.roses };
-            if (stroke.erase || tool === "palisade" || tool === "area") delete roses[location];
-            else if (rose) roses[location] = tool;
-            change({ ...draft, roses, pieces, fences, areas }, first);
-        } else if (cell) change(resize(draft, w, h, { x, y, on: stroke.on }), first);
-        else {
-            const next = { ...marks };
-            if (stroke.erase) delete next[key];
-            else if (
-                tool !== "palisade" &&
-                tool !== "area" &&
-                tool !== "piece" &&
-                !rose &&
-                tool !== "cell" &&
-                tool !== "erase"
-            )
-                next[key] = tool;
-            change({ ...draft, marks: next }, first);
+            editorStore.trigger.applyCellSymbol({
+                location,
+                erase: stroke.erase,
+                pushHistory: first,
+            });
+        } else if (cell) {
+            editorStore.trigger.toggleCell({ x, y, on: stroke.on, pushHistory: first });
+        } else {
+            editorStore.trigger.applyEdgeMark({ key, erase: stroke.erase, pushHistory: first });
         }
     }
+
     function line(x: number, y: number, down: boolean, outer: boolean) {
         const key = id(x, y, down),
             mark = marks[key],
@@ -267,6 +237,7 @@ export function Board({
                 />,
             );
     }
+
     for (let x = 0; x < w; x++)
         ticks.push(
             <text key={"x" + x} x={x * 80 + 40} y={-18}>
@@ -342,7 +313,7 @@ export function Board({
                         pointerEvents="none"
                     />,
                 );
-            const fence = draft.fences[[x, y].join(",")];
+            const fence = draft.fences[location];
             if (fence)
                 symbols.push(
                     <g
@@ -364,7 +335,7 @@ export function Board({
                         <FenceIcon pattern={pattern} size={52} />
                     </g>,
                 );
-            const shape = draft.pieces[[x, y].join(",")];
+            const shape = draft.pieces[location];
             if (shape) {
                 const scale = 48 / Math.max(2, shape.length, shape[0]!.length);
                 symbols.push(
@@ -395,7 +366,7 @@ export function Board({
                     </g>,
                 );
             }
-            const kind = draft.roses[[x, y].join(",")];
+            const kind = draft.roses[location];
             if (kind)
                 symbols.push(
                     <g key={"rose" + i} transform={`translate(${x * 80 + 20},${y * 80 + 20})`}>
@@ -449,6 +420,7 @@ export function Board({
             line(x, y, true, !active(x, y + 1));
         }
     }
+
     return (
         <>
             <svg
@@ -481,22 +453,7 @@ export function Board({
                     close={() => edit(null)}
                     save={(rows) => {
                         const shape = addShape([], rows)[0]!;
-                        const roses = { ...draft.roses };
-                        delete roses[editing];
-                        const fences = { ...draft.fences };
-                        delete fences[editing];
-                        const areas = { ...draft.areas };
-                        delete areas[editing];
-                        change(
-                            {
-                                ...draft,
-                                roses,
-                                fences,
-                                areas,
-                                pieces: { ...draft.pieces, [editing]: shape },
-                            },
-                            true,
-                        );
+                        editorStore.trigger.setPiece({ location: editing, shape });
                     }}
                 />
             )}
