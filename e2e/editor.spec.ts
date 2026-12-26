@@ -221,6 +221,10 @@ test("place, edit, solve and erase an area number", async ({ page }) => {
     await page.goto("/");
     const click = (name: string) => page.getByRole("button", { name, exact: true }).click();
     const board = page.getByLabel("盤面", { exact: true });
+    const areaLabel = (n: number) =>
+        board
+            .locator(":scope > text:not([aria-hidden])")
+            .filter({ hasText: new RegExp("^" + n + "$") });
     const cell = async (x = 0, y = 0) => {
         const p = await board.evaluate(
             (el, [cx, cy]: [number, number]) => {
@@ -236,24 +240,24 @@ test("place, edit, solve and erase an area number", async ({ page }) => {
     await click("新盤面");
     await click("面積");
     await cell(0, 0);
-    await expect(board.getByText("3", { exact: true })).toBeVisible();
+    await expect(areaLabel(3)).toBeVisible();
     await page.keyboard.type("18");
-    await expect(board.getByText("18", { exact: true })).toBeVisible();
+    await expect(areaLabel(18)).toBeVisible();
     await expect(page.getByLabel("面積格數")).toHaveValue("18");
     await cell(1, 0);
-    await expect(board.getByText("18", { exact: true })).toHaveCount(2);
+    await expect(areaLabel(18)).toHaveCount(2);
     await page.keyboard.press("Backspace");
-    await expect(board.getByText("18", { exact: true })).toHaveCount(1);
+    await expect(areaLabel(18)).toHaveCount(1);
     await cell(0, 0);
     await page.keyboard.type("30");
-    await expect(board.getByText("30", { exact: true })).toBeVisible();
+    await expect(areaLabel(30)).toBeVisible();
     await click("求解");
     await expect(page.getByRole("status")).toContainText("唯一解");
     await click("橡皮擦");
     await cell(0, 0);
-    await expect(board.getByText("30", { exact: true })).toHaveCount(0);
+    await expect(areaLabel(30)).toHaveCount(0);
     await page.locator("input[type=file]").setInputFiles("fixtures/area.json");
-    await expect(board.getByText("18", { exact: true })).toHaveCount(5);
+    await expect(areaLabel(18)).toHaveCount(5);
     await click("求解");
     await expect(page.getByRole("status")).toContainText("4 個區域", { timeout: 15000 });
 });
