@@ -1,0 +1,113 @@
+{
+  "version": 1,
+  "board": {
+    "width": 7,
+    "height": 7,
+    "mask": [
+      "#######",
+      "#######",
+      "#######",
+      "#######",
+      "#######",
+      "#######",
+      "#######"
+    ]
+  },
+  "rules": [
+    {
+      "_tag": "Solitary"
+    }
+  ],
+  "clues": [
+    {
+      "_tag": "Area",
+      "cell": [
+        0,
+        6
+      ],
+      "size": 15
+    },
+    {
+      "_tag": "Palisade",
+      "cell": [
+        5,
+        1
+      ],
+      "pattern": "single"
+    }
+  ],
+  "givens": [
+    {
+      "cell": [
+        0,
+        3
+      ],
+      "direction": "Right",
+      "state": "Separated"
+    },
+    {
+      "cell": [
+        3,
+        0
+      ],
+      "direction": "Down",
+      "state": "Separated"
+    },
+    {
+      "cell": [
+        3,
+        1
+      ],
+      "direction": "Right",
+      "state": "Separated"
+    },
+    {
+      "cell": [
+        4,
+        2
+      ],
+      "direction": "Right",
+      "state": "Separated"
+    },
+    {
+      "cell": [
+        5,
+        3
+      ],
+      "direction": "Down",
+      "state": "Separated"
+    },
+    {
+      "cell": [
+        1,
+        4
+      ],
+      "direction": "Right",
+      "state": "Separated"
+    },
+    {
+      "cell": [
+        3,
+        4
+      ],
+      "direction": "Down",
+      "state": "Separated"
+    },
+    {
+      "cell": [
+        4,
+        5
+      ],
+      "direction": "Right",
+      "state": "Separated"
+    },
+    {
+      "cell": [
+        2,
+        6
+      ],
+      "direction": "Right",
+      "state": "Separated"
+    }
+  ]
+}

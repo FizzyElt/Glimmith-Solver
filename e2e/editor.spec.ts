@@ -265,3 +265,16 @@ test("switch between one-sided limits and restore the exported minimum", async (
     await expect(mode).toHaveValue("min");
     await expect(min).toHaveValue("2");
 });
+
+test("toggle solitary, reset and solve the three-symbol example", async ({ page }) => {
+    await page.goto("/");
+    const toggle = page.getByRole("switch", { name: "獨居", exact: true });
+    await toggle.click();
+    await expect(toggle).toBeChecked();
+    await page.getByRole("button", { name: "新盤面" }).click();
+    await expect(toggle).not.toBeChecked();
+    await page.locator("input[type=file]").setInputFiles("fixtures/solitary.json");
+    await expect(toggle).toBeChecked();
+    await page.getByRole("button", { name: "求解" }).click();
+    await expect(page.getByRole("status")).toContainText("唯一解");
+});

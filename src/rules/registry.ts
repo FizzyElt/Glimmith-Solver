@@ -7,9 +7,11 @@ import { regionSize, regionRange } from "./region-size.ts";
 import { roseWindow } from "./rose-window.ts";
 import { twins, antiTwins } from "./shape-pair.ts";
 import { shapePool } from "./shape-pool.ts";
+import { solitary } from "./solitary.ts";
 
 export const plugins = [
     area,
+    solitary,
     palisade,
     mismatch,
     mixing,

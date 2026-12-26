@@ -1,0 +1,11 @@
+{
+    "version": 1,
+    "board": { "width": 3, "height": 4 },
+    "rules": [{ "_tag": "Solitary" }],
+    "clues": [
+        { "_tag": "Palisade", "cell": [2, 1], "pattern": "triple" },
+        { "_tag": "Area", "cell": [1, 2], "size": 4 },
+        { "_tag": "Piece", "cell": [0, 3], "shape": ["#.", "##"] }
+    ],
+    "givens": []
+}

@@ -25,10 +25,10 @@ export const palisade = definePlugin(
         cell: edgeFields.cell,
         pattern: Schema.Literals(patternNames),
     }),
-    ({ cell: [x, y], pattern }, { board, claim }) => {
+    ({ cell: [x, y], pattern }, { board, claimSymbol }) => {
         const cell = y * board.width + x;
         if (x >= board.width || !board.active[cell]) throw new Error("Invalid Palisade cell");
-        if (!claim("symbol:" + cell, "Palisade")) throw new Error("Duplicate Palisade cell");
+        claimSymbol(cell, "Palisade");
 
         const sides = [-1, -1, -1, -1];
         for (const [i, { a, b }] of board.edges.entries()) {

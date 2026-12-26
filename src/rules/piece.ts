@@ -15,10 +15,10 @@ export const piece = definePlugin(
         cell: edgeFields.cell,
         shape: Schema.Array(Schema.String),
     }),
-    ({ cell: [x, y], shape }, { board, claim }) => {
+    ({ cell: [x, y], shape }, { board, claimSymbol }) => {
         const cell = y * board.width + x;
         if (x >= board.width || !board.active[cell]) throw new Error("Invalid Piece cell");
-        if (!claim("symbol:" + cell, "Piece")) throw new Error("Duplicate Piece cell");
+        claimSymbol(cell, "Piece");
         const key = maskShapeKey(shape);
         const { placements } = compilePool(
             [shape],

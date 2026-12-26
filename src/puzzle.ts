@@ -70,7 +70,14 @@ export function createDecoder(registry: readonly Plugin[]) {
 
         const board = { width, height, active, edges };
         const claims = new Map<string, string>();
+        const symbols = new Uint8Array(active.length);
         const compiler: Compiler = {
+            symbols,
+            claimSymbol(cell, tag) {
+                if (!compiler.claim("symbol:" + cell, tag))
+                    throw new Error("Duplicate " + tag + " cell");
+                symbols[cell] = 1;
+            },
             board,
             edgeIndex,
             claim(key, tag) {

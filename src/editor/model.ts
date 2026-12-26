@@ -17,6 +17,7 @@ export interface Draft {
     pool: boolean;
     mismatch: boolean;
     mixing: boolean;
+    solitary: boolean;
     limit:
         | null
         | { _tag: "RegionSize"; size: number }
@@ -87,6 +88,7 @@ export function toJSON(d: Draft) {
     if (d.limit) rules.push({ ...d.limit });
     if (d.mismatch) rules.push({ _tag: "Mismatch" as const });
     if (d.mixing) rules.push({ _tag: "Mixing" as const });
+    if (d.solitary) rules.push({ _tag: "Solitary" as const });
     if (d.pool) rules.push({ _tag: "ShapePool" as const, shapes: d.shapes });
     return {
         version: 1,
@@ -141,6 +143,7 @@ export function fromJSON(input: unknown): Draft {
         shapes,
         mismatch: rules.some((rule) => rule._tag === "Mismatch"),
         mixing: rules.some((rule) => rule._tag === "Mixing"),
+        solitary: rules.some((rule) => rule._tag === "Solitary"),
         pool: shapes.length > 0,
         limit: fixed ?? range ?? null,
     };

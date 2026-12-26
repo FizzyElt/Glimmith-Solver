@@ -291,6 +291,16 @@ export function Settings({ draft: d, update }: { draft: Draft; update: (d: Draft
                 <div {...stylex.props(s.small)}>共邊的區域必須形狀不同</div>
                 <div {...stylex.props(s.divider)} />
                 <div {...stylex.props(s.row, s.between)}>
+                    獨居
+                    <Toggle
+                        label="獨居"
+                        on={d.solitary}
+                        click={() => update({ ...d, solitary: !d.solitary })}
+                    />
+                </div>
+                <div {...stylex.props(s.small)}>每個區域恰好包含一個格內符號</div>
+                <div {...stylex.props(s.divider)} />
+                <div {...stylex.props(s.row, s.between)}>
                     形狀池
                     <Toggle
                         label="形狀池"

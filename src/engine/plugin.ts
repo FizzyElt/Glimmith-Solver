@@ -11,6 +11,8 @@ export const edgeFields = {
 const location = Schema.Struct(edgeFields);
 export interface Compiler {
     board: Board;
+    readonly symbols: Readonly<Uint8Array>;
+    claimSymbol(cell: number, tag: string): void;
     edgeIndex(position: typeof location.Type): number;
     setEdge(index: number, value: typeof Joined | typeof Separated): void;
     // Claims with the same group and location must agree.

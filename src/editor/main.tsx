@@ -244,6 +244,7 @@ function App() {
                                         pool: false,
                                         mismatch: false,
                                         mixing: false,
+                                        solitary: false,
                                         shapes: [],
                                         limit: null,
                                     })

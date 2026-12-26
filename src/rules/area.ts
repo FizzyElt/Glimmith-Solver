@@ -8,6 +8,9 @@ import { areaOptions } from "./area-options.ts";
 
 // Compile all numbered cells on one board into a shared constraint.
 const groups = new WeakMap<Compiler, Map<number, number>>();
+export function areaAt(compiler: Compiler, cell: number) {
+    return groups.get(compiler)?.get(cell);
+}
 export const area = definePlugin(
     "Area",
     "clues",
@@ -20,7 +23,7 @@ export const area = definePlugin(
         const { board } = compiler;
         const cell = y * board.width + x;
         if (x >= board.width || !board.active[cell]) throw new Error("Invalid Area cell");
-        if (!compiler.claim("symbol:" + cell, "Area")) throw new Error("Duplicate Area cell");
+        compiler.claimSymbol(cell, "Area");
         const existing = groups.get(compiler);
         if (existing) {
             existing.set(cell, size);
