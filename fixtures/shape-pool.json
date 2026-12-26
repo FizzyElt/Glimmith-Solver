@@ -1,0 +1,7 @@
+{
+    "version": 1,
+    "board": { "width": 5, "height": 5, "mask": ["#.##.", "#####", ".#.##", ".####", "#####"] },
+    "rules": [{ "_tag": "ShapePool", "shapes": [["..#", "###"]] }],
+    "givens": [],
+    "clues": []
+}

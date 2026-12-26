@@ -16,7 +16,7 @@ try {
             console.log(
                 result.labels
                     .slice(i, i + p.width)
-                    .map((n) => String(n).padStart(digits))
+                    .map((n) => (n ? String(n) : ".").padStart(digits))
                     .join(" "),
             );
         }

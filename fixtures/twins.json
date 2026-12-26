@@ -1,0 +1,19 @@
+{
+    "version": 1,
+    "board": { "width": 5, "height": 4, "mask": ["#####", "#####", "#####", "###.."] },
+    "rules": [
+        {
+            "_tag": "ShapePool",
+            "shapes": [
+                ["#", "#", "#"],
+                ["##", "#."]
+            ]
+        }
+    ],
+    "clues": [
+        { "_tag": "Twins", "cell": [1, 0], "direction": "Down" },
+        { "_tag": "Twins", "cell": [2, 0], "direction": "Down" },
+        { "_tag": "Twins", "cell": [2, 1], "direction": "Right" }
+    ],
+    "givens": []
+}

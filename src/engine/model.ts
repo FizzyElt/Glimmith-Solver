@@ -1,0 +1,34 @@
+import type { Placement } from "../shapes.ts";
+import type { SolverContext } from "./context.ts";
+
+export const Unknown = 0;
+export const Joined = 1;
+export const Separated = 2;
+
+export interface Edge {
+    readonly a: number;
+    readonly b: number;
+}
+export interface Board {
+    readonly width: number;
+    readonly height: number;
+    readonly active: readonly boolean[];
+    readonly edges: readonly Edge[];
+}
+export interface Solution {
+    readonly board: Board;
+    readonly state: Readonly<Uint8Array>;
+    readonly labels: readonly number[];
+    readonly regions: readonly (readonly number[])[];
+    shapeOf(cell: number): string;
+}
+export interface Constraint {
+    readonly name: string;
+    readonly placements?: readonly Placement[];
+    propagate?(ctx: SolverContext): boolean;
+    validate(solution: Solution): boolean;
+}
+export interface Puzzle extends Board {
+    readonly initial: Uint8Array;
+    readonly constraints: readonly Constraint[];
+}

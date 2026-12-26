@@ -1,0 +1,118 @@
+import type { Edge } from "./engine/model.ts";
+
+type Point = readonly [number, number];
+
+export function readMask(rows: readonly string[], width: number, height: number) {
+    if (rows.length !== height || rows.some((row) => row.length !== width || /[^.#]/.test(row)))
+        throw new Error("Expected a rectangular mask of # and . matching its dimensions");
+    const active = Array.from(rows.join(""), (c) => c === "#");
+    if (!active.includes(true)) throw new Error("A mask must contain at least one cell");
+    return active;
+}
+
+function normalize(points: Point[]): Point[] {
+    const left = Math.min(...points.map(([x]) => x));
+    const top = Math.min(...points.map(([, y]) => y));
+    return points
+        .map(([x, y]): Point => [x - left, y - top])
+        .sort(([x, y], [u, v]) => y - v || x - u);
+}
+
+export function regionKey(cells: readonly number[], width: number) {
+    return JSON.stringify(normalize(cells.map((i) => [i % width, Math.floor(i / width)])));
+}
+
+function readShape(rows: readonly string[]) {
+    const width = rows[0]?.length ?? 0;
+    if (width * rows.length > 4096) throw new Error("Shape mask exceeds 4096 cells");
+    const mask = readMask(rows, width, rows.length);
+    const visited = new Set([mask.indexOf(true)]);
+    for (const i of visited) {
+        for (const j of [i - width, i + width, i - 1, i + 1]) {
+            if (
+                mask[j] &&
+                Math.abs((i % width) - (j % width)) +
+                    Math.abs(Math.floor(i / width) - Math.floor(j / width)) ===
+                    1
+            )
+                visited.add(j);
+        }
+    }
+    if (visited.size !== mask.filter(Boolean).length) throw new Error("Shape must be connected");
+    return Array.from(visited, (i): Point => [i % width, Math.floor(i / width)]);
+}
+function orientations(points: Point[]) {
+    const variants = new Map<string, Point[]>();
+    for (const sign of [1, -1]) {
+        let rotated = points.map(([x, y]): Point => [sign * x, y]);
+        for (let turn = 0; turn < 4; turn++) {
+            const shape = normalize(rotated);
+            variants.set(JSON.stringify(shape), shape);
+            rotated = rotated.map(([x, y]) => [-y, x]);
+        }
+    }
+    return variants;
+}
+
+// The smallest normalized orientation identifies a shape across all translations,
+// rotations and reflections, even when no pool is specified.
+function canonical(variants: Map<string, Point[]>) {
+    return [...variants.keys()].sort()[0]!;
+}
+
+export function shapeKey(cells: readonly number[], width: number) {
+    return canonical(orientations(cells.map((i) => [i % width, Math.floor(i / width)])));
+}
+
+export interface Placement {
+    readonly key: string;
+    readonly cells: readonly number[];
+    readonly inside: readonly number[];
+    readonly boundary: readonly number[];
+}
+
+export function compilePool(
+    shapes: readonly (readonly string[])[],
+    width: number,
+    height: number,
+    active: readonly boolean[],
+    edges: readonly Edge[],
+) {
+    if (!shapes.length) throw new Error("ShapePool must contain at least one shape");
+    const variants = new Map<string, { shape: Point[]; key: string }>();
+    for (const rows of shapes) {
+        const points = readShape(rows);
+        const rotations = orientations(points);
+        const key = canonical(rotations);
+        for (const [orientation, shape] of rotations) variants.set(orientation, { shape, key });
+    }
+    const incident = active.map((): number[] => []);
+    for (const [i, { a, b }] of edges.entries()) {
+        incident[a]!.push(i);
+        incident[b]!.push(i);
+    }
+    const placements: Placement[] = [];
+    for (const { shape, key } of variants.values()) {
+        const maxX = Math.max(...shape.map(([x]) => x));
+        const maxY = Math.max(...shape.map(([, y]) => y));
+        for (let y = 0; y + maxY < height; y++) {
+            for (let x = 0; x + maxX < width; x++) {
+                const cells = shape.map(([dx, dy]) => (y + dy) * width + x + dx);
+                if (cells.some((c) => !active[c])) continue;
+                // Interior edges occur twice, boundary edges only once.
+                const boundary = new Set<number>();
+                const inside: number[] = [];
+                for (const c of cells) {
+                    for (const e of incident[c]!) {
+                        if (boundary.has(e)) {
+                            boundary.delete(e);
+                            inside.push(e);
+                        } else boundary.add(e);
+                    }
+                }
+                placements.push({ key, cells, inside, boundary: [...boundary] });
+            }
+        }
+    }
+    return { keys: new Set(variants.keys()), placements };
+}

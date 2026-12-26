@@ -1,0 +1,7 @@
+{
+    "version": 1,
+    "board": { "width": 3, "height": 3, "mask": ["###", "##.", "#.."] },
+    "rules": [{ "_tag": "ShapePool", "shapes": [["###"], ["##", "#."]] }],
+    "clues": [{ "_tag": "AntiTwins", "cell": [0, 0], "direction": "Down" }],
+    "givens": []
+}

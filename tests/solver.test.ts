@@ -52,7 +52,7 @@ test("a path around a separated edge is illegal", () => {
 });
 
 // Enumerate every edge mask, merging cell labels without the solver or validator.
-function brute(p: Puzzle) {
+function brute(p: Puzzle, size: number | undefined) {
     const answers: string[] = [];
     for (let mask = 0; mask < 2 ** p.edges.length; mask++) {
         const value = (i: number) => (mask & (1 << i) ? Joined : Separated);
@@ -64,16 +64,16 @@ function brute(p: Puzzle) {
         if (p.edges.some(({ a, b }, i) => value(i) === Separated && labels[a] === labels[b]))
             continue;
         const ids = [...new Set(labels)];
-        if (p.size && ids.some((id) => labels.filter((n) => n === id).length !== p.size)) continue;
+        if (size && ids.some((id) => labels.filter((n) => n === id).length !== size)) continue;
         answers.push(labels.map((n) => ids.indexOf(n) + 1).join(","));
     }
     return answers.sort();
 }
 
-function compare(p: Puzzle) {
+function compare(p: Puzzle, size: number | undefined) {
     const original = p.initial.slice();
     const actual = Array.from(solutions(p), (labels) => labels.join(",")).sort();
-    assert.deepEqual(actual, brute(p));
+    assert.deepEqual(actual, brute(p, size));
     assert.deepEqual(p.initial, original);
 }
 
@@ -82,7 +82,7 @@ test("all 81 partial 2x2 boards, with and without size rules", () => {
         const p = decodePuzzle(input(2, 2, size));
         for (let code = 0; code < 81; code++) {
             for (let i = 0; i < 4; i++) p.initial[i] = Math.floor(code / 3 ** i) % 3;
-            compare(p);
+            compare(p, size);
         }
     }
 });
@@ -96,10 +96,10 @@ test("complete solution sets for rectangular and 3x3 boards", () => {
     ] as const) {
         for (const size of [undefined, 1, 2, 3, 4, 6, 9]) {
             const p = decodePuzzle(input(w, h, size));
-            compare(p);
+            compare(p, size);
             p.initial[0] = Joined;
             p.initial[p.edges.length - 1] = Separated;
-            compare(p);
+            compare(p, size);
         }
     }
 });

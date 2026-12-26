@@ -6,9 +6,9 @@
 
 複製 [3×3 範例](fixtures/basic.json) 後修改。格式版本為 1，所有欄位都必填。
 
-- `board` 指定矩形的 `width`、`height`，目前限制為 4096 格。
-- `rules` 可以留空陣列，或放一條 `RegionSize`。每一區都必須恰好有 `size` 格。
-- `clues` 目前只能是空陣列。未支援的規則或符號會回報輸入錯誤。
+- `board` 指定外框的 `width`、`height`，目前限制為 4096 格。可選填 `mask` 表示缺格。
+- `rules` 可以留空陣列，或加入 `RegionSize`（每區恰好有 `size` 格）和 `ShapePool`（形狀池）。兩條規則可同時使用，每種最多一條。
+- `clues` 可留空陣列，或列出雙生與異生符號。未支援的規則或符號會回報輸入錯誤。
 - `givens` 列出已知內部邊。左上角為 `[0, 0]`，向右增加 x，向下增加 y。方向可用 `Right`、`Down`、`Left`、`Up`。用 `Joined` 指定同區，`Separated` 指定不同區。未列出的內部邊由求解器決定，外框自動封閉。
 
 輸出的相同數字表示同一個上下左右連通的區域。範例的唯一解如下。
@@ -26,3 +26,70 @@
 每個搜尋分支複製邊狀態，重新計算已連通區域和可能連通範圍，再由獨立的 flood fill 驗證完整答案。搜尋尚無逾時限制，大題判定唯一解或無解可能耗時很久。
 
 執行 `pnpm typecheck` 檢查型別，`pnpm test` 比對小棋盤窮舉結果並測試輸入和矛盾條件。
+
+## 形狀池
+
+執行 `pnpm dev fixtures/shape-pool.json` 可解 [5×5 缺格範例](fixtures/shape-pool.json)。以下規則要求每區都是四格 L 形。
+
+```json
+{ "_tag": "ShapePool", "shapes": [["..#", "###"]] }
+```
+
+每個形狀和 `board.mask` 都用等長字串逐列表示。`#` 代表有效格，`.` 代表空白。形狀必須上下左右連通，可平移、旋轉及鏡射。每區可重複選用池中的任一形狀，例如 `"shapes": [["##"], ["##", "#."]]` 允許兩格直條和三格 L 形。棋盤缺格不能指定相鄰邊，輸出以 `.` 顯示，程式回傳的編號為 0。
+
+求解器會列舉能放入棋盤的形狀，移除與已知邊界衝突的擺法。若沒有任何擺法能同時覆蓋相鄰兩格，就將兩格分開。若覆蓋某格的所有擺法都包含同一個鄰格，就將兩格連接。
+
+## 雙生
+
+在 `clues` 中用格子座標和方向指定符號所在的內部邊。下例表示左上角的格子和正下方的格子必須分屬兩個形狀相同的區域。
+
+```json
+{ "_tag": "Twins", "cell": [0, 0], "direction": "Down" }
+```
+
+形狀允許平移、旋轉和鏡射。雙生本身就會設定分隔線，不必再填 `givens`。同一區域可以接觸多個符號。搭配形狀池時，求解器會排除在符號另一側找不到同形且不重疊擺法的候選位置。沒有形狀池時，求解器會在完整分區後比對形狀。
+
+執行 `pnpm dev fixtures/twins.json` 可解 [雙生範例](fixtures/twins.json)。只給定棋盤輪廓、兩種三格形狀和三個雙生符號時，共有 6 組解。
+
+## 異生
+
+在 `clues` 加入 `AntiTwins`，要求指定邊兩側的區域形狀不同。平移、旋轉或鏡射後能重合的形狀仍算相同。兩區面積可以不同，也可以相同。
+
+```json
+{ "_tag": "AntiTwins", "cell": [0, 0], "direction": "Down" }
+```
+
+異生會自動設定分隔線，可以和雙生用在不同邊。執行 `pnpm dev fixtures/anti-twins.json` 可解 [異生範例](fixtures/anti-twins.json)，其中三格直條和三格 L 形符合異生條件。
+
+## 新增規則
+
+1. 在 [src/rules](src/rules) 建立模組，用 [definePlugin](src/engine/plugin.ts) 宣告名稱、輸入位置、Effect Schema 和編譯函式。全局規則放在 `rules`，同名規則每題最多一條。可重複出現的線索放在 `clues`。
+2. 實作 `validate` 檢查完整答案。需要剪枝時加上 `propagate`。兩者回傳 `false` 都表示目前分支無解。
+3. 在 [registry.ts](src/rules/registry.ts) 的 `plugins` 陣列註冊模組，補上有解、無解和混合規則測試。可先用 `createDecoder([...plugins, myPlugin])` 在測試中局部註冊，範例見 [plugins.test.ts](tests/plugins.test.ts)。
+
+例如，這條示範規則要求區域總數為 `n`，只在完整分區後檢查。
+
+```ts
+import { Schema } from "effect";
+import { definePlugin, positive } from "../engine/plugin.ts";
+
+export const count = definePlugin(
+    "Count",
+    "rules",
+    Schema.Struct({ _tag: Schema.Literal("Count"), n: positive }),
+    ({ n }) => ({
+        validate: ({ regions }) => regions.length === n,
+    }),
+);
+```
+
+### 推論與驗證
+
+- 編譯時可以用 `compiler.edgeIndex` 解析座標，並以 `compiler.setEdge` 設定固定邊。可參考 [雙生和異生](src/rules/shape-pair.ts) 如何處理重複及衝突的線索。
+- 每個搜尋分支有自己的 [SolverContext](src/engine/context.ts)。使用 `ctx.join(i)`、`ctx.separate(i)` 設定邊，若回傳 `false`，規則要回報矛盾。使用 `ctx.regions` 取得目前連通區域，`ctx.possibleRegions()` 會連同未知邊一起計算。
+- 每題最多由一條規則提供初始 `placements`。其他規則可以用 `ctx.retain(predicate)` 移除不可能的擺法。沒有候選位置來源時，這項操作不會修改狀態。邊或候選集合改變都會觸發新一輪推論。編譯後的約束由所有分支共用，請勿在其中儲存搜尋進度。
+- 驗證時 `labels[cell]` 是從 1 開始的區域編號，缺格為 0。可用 `regions[id - 1]` 取得該區的格子，或用 `shapeOf(cell)` 取得有效格所在區域的標準化形狀。
+
+### 相容性
+
+既有 JSON、CLI、`decodePuzzle`、`solve` 和 `solutions` 的使用方式不變。TypeScript 的 `Puzzle` 已將 `size`、`pool`、`twins` 和 `antiTwins` 改為 `constraints` 陣列。可用 `constraint.name` 查詢已編譯的規則與線索。若需要修改參數或移除線索，請修改原始 JSON 後重新呼叫 `decodePuzzle`，讓固定邊也同步更新。

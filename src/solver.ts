@@ -1,7 +1,7 @@
-import type { Puzzle } from "./puzzle.ts";
+import type { Puzzle } from "./engine/model.ts";
 
+import { Joined, Separated, Unknown } from "./engine/model.ts";
 import { propagate } from "./propagate.ts";
-import { Joined, Separated, Unknown } from "./puzzle.ts";
 import { validate } from "./validate.ts";
 
 export function* solutions(p: Puzzle): Generator<number[]> {

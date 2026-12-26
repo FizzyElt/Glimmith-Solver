@@ -1,6 +1,7 @@
-import type { Puzzle } from "./puzzle.ts";
+import type { Puzzle } from "./engine/model.ts";
 
-import { Joined, Separated, Unknown } from "./puzzle.ts";
+import { Joined, Separated, Unknown } from "./engine/model.ts";
+import { shapeKey } from "./shapes.ts";
 
 // Flood-fill independently of the search engine. Labels start at 1 in reading order.
 export function validate(p: Puzzle, state: Uint8Array): number[] | undefined {
@@ -14,9 +15,10 @@ export function validate(p: Puzzle, state: Uint8Array): number[] | undefined {
         } else if (state[i] !== Separated) return;
     }
     const labels = new Array<number>(links.length).fill(0);
+    const regions: number[][] = [];
     let id = 0;
     for (let cell = 0; cell < links.length; cell++) {
-        if (labels[cell]) continue;
+        if (!p.active[cell] || labels[cell]) continue;
         labels[cell] = ++id;
         const queue = [cell];
         for (const current of queue) {
@@ -26,8 +28,14 @@ export function validate(p: Puzzle, state: Uint8Array): number[] | undefined {
                 queue.push(next);
             }
         }
-        if (p.size !== undefined && queue.length !== p.size) return;
+
+        regions.push(queue);
     }
-    if (p.edges.some(({ a, b }, i) => state[i] === Separated && labels[a] === labels[b])) return;
-    return labels;
+    const keys: string[] = [];
+    function shapeOf(cell: number) {
+        const index = labels[cell]! - 1;
+        return (keys[index] ??= shapeKey(regions[index]!, p.width));
+    }
+    const solution = { board: p, state, labels, regions, shapeOf };
+    if (p.constraints.every((c) => c.validate(solution))) return labels;
 }

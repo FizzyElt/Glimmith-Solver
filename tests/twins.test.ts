@@ -1,0 +1,89 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+
+import { propagate } from "../src/propagate.ts";
+import { decodePuzzle, Joined, Separated } from "../src/puzzle.ts";
+import { solutions, solve } from "../src/solver.ts";
+import { validate } from "../src/validate.ts";
+
+const down = { _tag: "Twins", cell: [0, 0], direction: "Down" };
+const base = { version: 1, board: { width: 1, height: 2 }, rules: [], clues: [down], givens: [] };
+
+test("screenshot matches all shape-pool partitions filtered by straight vs bent triominoes", () => {
+    const input = JSON.parse(readFileSync("fixtures/twins.json", "utf8"));
+    const p = decodePuzzle(input);
+    const actual = Array.from(solutions(p));
+    const expected = Array.from(solutions(decodePuzzle({ ...input, clues: [] }))).filter(
+        (labels) => {
+            function straight(cell: number) {
+                const cells = labels.flatMap((id, i) => (id === labels[cell] ? [i] : []));
+                return (
+                    cells.every((i) => i % 5 === cell % 5) ||
+                    cells.every((i) => Math.floor(i / 5) === Math.floor(cell / 5))
+                );
+            }
+            return [
+                [1, 6],
+                [2, 7],
+                [7, 8],
+            ].every(([a, b]) => labels[a!] !== labels[b!] && straight(a!) === straight(b!));
+        },
+    );
+    assert.deepEqual(actual.map((l) => l.join()).sort(), expected.map((l) => l.join()).sort());
+    assert.equal(actual.length, 6);
+    assert.ok(actual.some((l) => l.join("") === "11223144235466355600"));
+});
+
+test("twins require a boundary, including when specified in reverse", () => {
+    const p = decodePuzzle({
+        ...base,
+        clues: [down, { _tag: "Twins", cell: [0, 1], direction: "Up" }],
+    });
+    assert.equal(p.constraints.filter((c) => c.name === "Twins").length, 1);
+    assert.deepEqual(solve(p), { status: "unique", labels: [1, 2] });
+    assert.equal(validate(p, Uint8Array.of(Joined)), undefined);
+    assert.throws(() =>
+        decodePuzzle({ ...base, givens: [{ cell: [0, 1], direction: "Up", state: "Joined" }] }),
+    );
+    assert.throws(() =>
+        decodePuzzle({ ...base, board: { width: 1, height: 2, mask: ["#", "."] } }),
+    );
+    assert.throws(() => decodePuzzle({ ...base, clues: [{ ...down, direction: "Left" }] }));
+});
+
+test("without a pool, equal area alone does not satisfy twins", () => {
+    const p = decodePuzzle({
+        ...base,
+        board: { width: 3, height: 3, mask: ["###", "##.", "#.."] },
+    });
+    const state = Uint8Array.from(p.edges, ({ a, b }) => (a < 3 && b >= 3 ? Separated : Joined));
+    assert.ok(
+        validate({ ...p, constraints: p.constraints.filter((c) => c.name !== "Twins") }, state),
+    );
+    assert.equal(validate(p, state), undefined);
+});
+
+test("mirror images are twins without a shape pool", () => {
+    const p = decodePuzzle({
+        ...base,
+        board: { width: 3, height: 4, mask: ["#..", "###", "###", "#.."] },
+        clues: [{ ...down, cell: [0, 1] }],
+    });
+    const state = Uint8Array.from(p.edges, ({ a, b }) => (a < 6 && b >= 6 ? Separated : Joined));
+    assert.ok(validate(p, state));
+});
+
+test("candidate filtering rejects a straight and bent pair before search", () => {
+    const p = decodePuzzle({
+        ...base,
+        board: { width: 3, height: 3, mask: ["###", "##.", "#.."] },
+        rules: [{ _tag: "ShapePool", shapes: [["###"], ["##", "#."]] }],
+        givens: [{ cell: [1, 0], direction: "Down", state: "Separated" }],
+    });
+    assert.equal(propagate(p, p.initial.slice()), false);
+    assert.equal(
+        solve({ ...p, constraints: p.constraints.filter((c) => c.name !== "Twins") }).status,
+        "unique",
+    );
+});

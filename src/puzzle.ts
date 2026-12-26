@@ -1,74 +1,109 @@
 import { Schema } from "effect";
 
-const positive = Schema.Int.check(Schema.isGreaterThan(0));
-const coordinate = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0));
+import type { Edge, Puzzle, Constraint } from "./engine/model.ts";
+import type { Compiler, Plugin } from "./engine/plugin.ts";
+
+import { Joined, Separated, Unknown } from "./engine/model.ts";
+import { edgeFields, positive } from "./engine/plugin.ts";
+import { connectivity } from "./rules/connectivity.ts";
+import { plugins } from "./rules/registry.ts";
+import { readMask } from "./shapes.ts";
+export type { Edge, Puzzle } from "./engine/model.ts";
+export { Joined, Separated, Unknown } from "./engine/model.ts";
+
 const puzzleSchema = Schema.Struct({
     version: Schema.Literal(1),
-    board: Schema.Struct({ width: positive, height: positive }),
-    rules: Schema.Array(Schema.Struct({ _tag: Schema.Literal("RegionSize"), size: positive })),
-    clues: Schema.Array(Schema.Never),
+    board: Schema.Struct({
+        width: positive,
+        height: positive,
+        mask: Schema.optionalKey(Schema.Array(Schema.String)),
+    }),
+    rules: Schema.Array(Schema.Unknown),
+    clues: Schema.Array(Schema.Unknown),
     givens: Schema.Array(
         Schema.Struct({
-            cell: Schema.Tuple([coordinate, coordinate]),
-            direction: Schema.Literals(["Right", "Down", "Left", "Up"]),
+            ...edgeFields,
             state: Schema.Literals(["Joined", "Separated"]),
         }),
     ),
 });
 
-export const Unknown = 0;
-export const Joined = 1;
-export const Separated = 2;
+const readTag = Schema.decodeUnknownSync(Schema.Struct({ _tag: Schema.String }));
+export function createDecoder(registry: readonly Plugin[]) {
+    const byName = new Map(registry.map((plugin) => [plugin.name, plugin]));
+    if (byName.size !== registry.length) throw new Error("Duplicate plugin name");
+    return function decodePuzzle(input: unknown): Puzzle {
+        const {
+            board: { width, height, mask },
+            rules,
+            clues,
+            givens,
+        } = Schema.decodeUnknownSync(puzzleSchema, {
+            onExcessProperty: "error",
+        })(input);
+        if (width * height > 4096) throw new Error("Maximum board size is 4096 cells");
+        const active = mask
+            ? readMask(mask, width, height)
+            : new Array<boolean>(width * height).fill(true);
 
-export interface Edge {
-    readonly a: number;
-    readonly b: number;
+        const edges: Edge[] = [];
+        for (let a = 0; a < width * height; a++) {
+            if (!active[a]) continue;
+            if (a % width < width - 1 && active[a + 1]) edges.push({ a, b: a + 1 });
+            if (active[a + width]) edges.push({ a, b: a + width });
+        }
+
+        const offsets = { Right: [1, 0], Left: [-1, 0], Down: [0, 1], Up: [0, -1] } as const;
+        const initial = new Uint8Array(edges.length);
+        function edgeIndex({ cell: [x, y], direction }: Parameters<Compiler["edgeIndex"]>[0]) {
+            const [dx, dy] = offsets[direction];
+            const nx = x + dx,
+                ny = y + dy;
+            if (x >= width || y >= height || nx < 0 || ny < 0 || nx >= width || ny >= height)
+                throw new Error(`Invalid internal edge at (${x}, ${y}) ${direction}`);
+            const a = y * width + x,
+                b = ny * width + nx;
+            const index = edges.findIndex((e) => e.a === Math.min(a, b) && e.b === Math.max(a, b));
+            if (index < 0) throw new Error("Edge touches a missing cell");
+            return index;
+        }
+
+        const board = { width, height, active, edges };
+        const claims = new Map<string, string>();
+        const compiler: Compiler = {
+            board,
+            edgeIndex,
+            claim(key, tag) {
+                if (claims.get(key) === tag) return false;
+                if (claims.has(key)) throw new Error("Conflicting clues at " + key);
+                claims.set(key, tag);
+                return true;
+            },
+            setEdge(index, value) {
+                if (initial[index] !== Unknown && initial[index] !== value)
+                    throw new Error("Conflicting constraints on the same edge");
+                initial[index] = value;
+            },
+        };
+        for (const given of givens)
+            compiler.setEdge(edgeIndex(given), given.state === "Joined" ? Joined : Separated);
+        const constraints: Constraint[] = [connectivity];
+        const seen = new Set<string>();
+        for (const kind of ["rules", "clues"] as const) {
+            for (const raw of kind === "rules" ? rules : clues) {
+                const { _tag } = readTag(raw);
+                const plugin = byName.get(_tag);
+                if (!plugin || plugin.kind !== kind)
+                    throw new Error("Unknown " + kind + " entry: " + _tag);
+                if (kind === "rules" && seen.has(_tag)) throw new Error("Duplicate rule: " + _tag);
+                seen.add(_tag);
+                const constraint = plugin.compile(raw, compiler);
+                if (constraint) constraints.push(constraint);
+            }
+        }
+        if (constraints.filter((c) => c.placements).length > 1)
+            throw new Error("Multiple placement sources");
+        return { ...board, constraints, initial };
+    };
 }
-
-export interface Puzzle {
-    readonly width: number;
-    readonly height: number;
-    readonly size: number | undefined;
-    readonly edges: readonly Edge[];
-    readonly initial: Uint8Array;
-}
-
-export function decodePuzzle(input: unknown): Puzzle {
-    const {
-        board: { width, height },
-        rules,
-        givens,
-    } = Schema.decodeUnknownSync(puzzleSchema, {
-        onExcessProperty: "error",
-    })(input);
-    if (width * height > 4096) throw new Error("Maximum board size is 4096 cells");
-    if (rules.length > 1) throw new Error("Expected at most one RegionSize rule");
-
-    const edges: Edge[] = [];
-    for (let a = 0; a < width * height; a++) {
-        if (a % width < width - 1) edges.push({ a, b: a + 1 });
-        if (a + width < width * height) edges.push({ a, b: a + width });
-    }
-
-    const offsets = { Right: [1, 0], Left: [-1, 0], Down: [0, 1], Up: [0, -1] } as const;
-    const initial = new Uint8Array(edges.length);
-    for (const {
-        cell: [x, y],
-        direction,
-        state,
-    } of givens) {
-        const [dx, dy] = offsets[direction];
-        const nx = x + dx,
-            ny = y + dy;
-        if (x >= width || y >= height || nx < 0 || ny < 0 || nx >= width || ny >= height)
-            throw new Error(`Invalid internal edge at (${x}, ${y}) ${direction}`);
-        const a = y * width + x,
-            b = ny * width + nx;
-        const index = edges.findIndex((e) => e.a === Math.min(a, b) && e.b === Math.max(a, b));
-        const value = state === "Joined" ? Joined : Separated;
-        if (initial[index] !== Unknown && initial[index] !== value)
-            throw new Error("Conflicting givens on the same edge");
-        initial[index] = value;
-    }
-    return { width, height, size: rules[0]?.size, edges, initial };
-}
+export const decodePuzzle = createDecoder(plugins);
