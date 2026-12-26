@@ -106,3 +106,65 @@ test("twins reject an oversized partial region before the rest of the board is d
     state[1] = Joined;
     assert.equal(propagate(p, state), false);
 });
+
+test("two twins and an anti-twin cannot form a cycle, even with open regions", () => {
+    const input = {
+        ...base,
+        board: { width: 3, height: 3 },
+        clues: [
+            down,
+            { ...down, direction: "Right" },
+            { ...down, _tag: "AntiTwins", cell: [1, 0] },
+        ],
+        givens: [{ cell: [0, 1], direction: "Right", state: "Joined" }],
+    };
+    const p = decodePuzzle(input);
+    assert.equal(propagate(p, p.initial.slice()), false);
+});
+
+test("a closed twin forces the rotated copy and its boundary", () => {
+    const input = {
+        ...base,
+        board: { width: 3, height: 3, mask: ["##.", "#..", "##."] },
+        givens: [{ cell: [0, 0], direction: "Right", state: "Joined" }],
+    };
+    const q = decodePuzzle(input);
+    const state = q.initial.slice();
+    assert.ok(propagate(q, state));
+    assert.deepEqual(state, Uint8Array.of(Joined, Separated, Joined, Separated));
+});
+
+test("non-rectangle puzzle with linked twins and anti-twins has one solution", () => {
+    const input = JSON.parse(readFileSync("fixtures/nonrectangle-pairs.json", "utf8"));
+    const rows = ["AABBBBC", "ADDEBCC", "ADFEBCG", "ADFEECG", "AHFFEGG", "IHHHHHJ", "IIJJJJJ"];
+    assert.deepEqual(solve(decodePuzzle(input)), {
+        status: "unique",
+        labels: Array.from(rows.join(""), (c) => c.charCodeAt(0) - 64),
+    });
+});
+
+test("all pairs of 3x2 shape clues agree with exhaustive validation, including two inequalities", () => {
+    const input = { ...base, board: { width: 3, height: 2 }, clues: [] };
+    const board = decodePuzzle(input);
+    const partitions = [...solutions(board)].map((labels) => ({
+        labels,
+        state: Uint8Array.from(board.edges, ({ a, b }) =>
+            labels[a] === labels[b] ? Joined : Separated,
+        ),
+    }));
+    const clues = board.edges.flatMap(({ a, b }) =>
+        ["Twins", "AntiTwins"].map((_tag) => ({
+            _tag,
+            cell: [a % 3, Math.floor(a / 3)],
+            direction: b - a === 1 ? "Right" : "Down",
+        })),
+    );
+    for (const [i, left] of clues.entries())
+        for (const right of clues.slice(2 * (Math.floor(i / 2) + 1))) {
+            const p = decodePuzzle({ ...input, clues: [left, right] });
+            const expected = partitions
+                .filter(({ state }) => validate(p, state))
+                .map(({ labels }) => labels);
+            assert.deepEqual([...solutions(p)].sort(), expected.sort());
+        }
+});

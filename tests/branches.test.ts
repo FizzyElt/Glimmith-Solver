@@ -4,6 +4,7 @@ import { test } from "node:test";
 import { selectBranches, type BranchSuggestion } from "../src/engine/branches.ts";
 import { SolverContext } from "../src/engine/context.ts";
 import { Joined, Separated, Unknown, type Constraint } from "../src/engine/model.ts";
+import { probeEdges } from "../src/engine/probe.ts";
 import { decodePuzzle } from "../src/puzzle.ts";
 import { solutions } from "../src/solver.ts";
 
@@ -113,4 +114,38 @@ test("custom branching sees stable propagation and only visits the two valid alt
     assert.equal(suggestions, 1);
     assert.equal(validations, 2);
     assert.deepEqual(p.initial, new Uint8Array(3));
+});
+
+test("edge probes prune only failed alternatives and leave the parent untouched", () => {
+    const p = line(4);
+    const rule: Constraint = {
+        name: "NoJoin",
+        probeEdges: true,
+        propagate: (ctx) => ctx.edge(1) !== Joined,
+        validate: ({ state }) => state[1] === Separated,
+    };
+    const puzzle = { ...p, constraints: [...p.constraints, rule] };
+    const children = probeEdges(puzzle, p.initial);
+    assert.deepEqual(children, [Uint8Array.of(Unknown, Separated, Unknown)]);
+    assert.deepEqual(p.initial, new Uint8Array(3));
+    assert.deepEqual(
+        [...solutions(puzzle)].sort(),
+        [...solutions(p)].filter((l) => l[1] !== l[2]).sort(),
+    );
+    const impossible = { ...rule, propagate: (ctx: SolverContext) => ctx.edge(1) === Unknown };
+    assert.deepEqual(probeEdges({ ...p, constraints: [impossible] }, p.initial), []);
+});
+
+test("probes prefer a decision that fixes more edges on both sides", () => {
+    const p = line(4);
+    const rule: Constraint = {
+        name: "Pair",
+        propagate(ctx) {
+            if (ctx.edge(1) === Unknown) return true;
+            return ctx.edge(1) === Joined ? ctx.join(2) : ctx.separate(2);
+        },
+        validate: ({ state }) => state[1] === state[2],
+    };
+    const children = probeEdges({ ...p, constraints: [rule] }, p.initial);
+    assert.deepEqual(children, [Uint8Array.of(0, 1, 1), Uint8Array.of(0, 2, 2)]);
 });

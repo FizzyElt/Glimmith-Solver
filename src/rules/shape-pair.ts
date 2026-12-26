@@ -5,8 +5,9 @@ import type { Board } from "../engine/model.ts";
 
 import { Separated } from "../engine/model.ts";
 import { definePlugin, edgeFields } from "../engine/plugin.ts";
-import { shapeKey, type Placement } from "../shapes.ts";
+import { compilePool, shapeKey, type Placement } from "../shapes.ts";
 import { closedRegions } from "./closed-regions.ts";
+import { compatiblePlacement, forceCommonEdges } from "./placement-branch.ts";
 
 type Pair = { a: number; b: number; same: boolean };
 const pairs = new WeakMap<Board, Pair[]>();
@@ -31,11 +32,13 @@ function shapePair(name: string, requireSame: boolean) {
             const { a, b } = compiler.board.edges[index]!;
             registerPair(compiler.board, { a, b, same: requireSame });
             return {
+                probeEdges: true,
                 validate: ({ labels, shapeOf }) =>
                     labels[a] !== labels[b] && (shapeOf(a) === shapeOf(b)) === requireSame,
                 propagate(ctx) {
+                    if (!checkRelations(ctx, compiler.board)) return false;
                     const candidates = ctx.candidates;
-                    if (!candidates) return pairCheck(ctx)(a, b, requireSame);
+                    if (!candidates) return true;
                     const left = candidates.filter((c) => c.cells.includes(a));
                     const right = candidates.filter((c) => c.cells.includes(b));
                     function supported(c: Placement, others: Placement[]) {
@@ -60,37 +63,89 @@ function shapePair(name: string, requireSame: boolean) {
 export const twins = shapePair("Twins", true);
 export const antiTwins = shapePair("AntiTwins", false);
 
-// Share the scans across all pair clues, but never across edge changes or branches.
-const checks = new WeakMap<
-    SolverContext,
-    { revision: number; check: ReturnType<typeof createCheck> }
->();
-function pairCheck(ctx: SolverContext) {
-    const cached = checks.get(ctx);
-    if (cached?.revision === ctx.revision) return cached.check;
-    const check = createCheck(ctx);
-    checks.set(ctx, { revision: ctx.revision, check });
-    return check;
+// Geometry is immutable. Only cache unfiltered placements, never branch decisions.
+const caches = new WeakMap<Board, Map<string, readonly Placement[]>>();
+function copies(board: Board, cells: readonly number[], anchor: number) {
+    let cache = caches.get(board);
+    if (!cache) {
+        cache = new Map();
+        caches.set(board, cache);
+    }
+    const id = anchor + ":" + cells.join(",");
+    const cached = cache.get(id);
+    if (cached) return cached;
+    const { width, height, edges, active } = board;
+    const rows = Array.from({ length: height }, () => Array<string>(width).fill("."));
+    for (const cell of cells) rows[Math.floor(cell / width)]![cell % width] = "#";
+    const { placements } = compilePool(
+        [rows.map((row) => row.join(""))],
+        width,
+        height,
+        active,
+        edges,
+        anchor,
+    );
+    if (cache.size >= 512) cache.clear();
+    if (placements.length * cells.length <= 1024) cache.set(id, placements);
+    return placements;
 }
 
-function createCheck(ctx: SolverContext) {
+const checked = new WeakMap<SolverContext, number>();
+function checkRelations(ctx: SolverContext, board: Board) {
+    if (checked.get(ctx) === ctx.revision) return true;
+    checked.set(ctx, ctx.revision);
+    const links = shapePairs(board);
     const { roots, sizes } = ctx.regions;
+    // Equal shape does not imply connectivity. Keep the shape classes separate.
+    const parent = roots.slice();
+    function find(cell: number) {
+        while (parent[cell] !== cell) {
+            parent[cell] = parent[parent[cell]!]!;
+            cell = parent[cell]!;
+        }
+        return cell;
+    }
+    const members = new Set<number>();
+    for (const { a, b, same } of links) {
+        if (roots[a] === roots[b]) return false;
+        members.add(roots[a]!);
+        members.add(roots[b]!);
+        if (same) parent[find(a)] = find(b);
+    }
+    for (const { a, b, same } of links) if (!same && find(a) === find(b)) return false;
     const possible = ctx.possibleRegions();
     const closed = closedRegions(ctx);
-    const keys = new Map<number, string>();
-    function key(root: number) {
-        if (!keys.has(root)) keys.set(root, shapeKey(closed.get(root)!, ctx.board.width));
-        return keys.get(root)!;
+    const fixed = new Map<number, { cells: number[]; key: string }>();
+    const minimum = new Map<number, number>();
+    for (const r of members) {
+        const id = find(r);
+        minimum.set(id, Math.max(minimum.get(id) ?? 0, sizes[r]!));
+        const cells = closed.get(r);
+        if (!cells) continue;
+        const key = shapeKey(cells, board.width);
+        const previous = fixed.get(id);
+        if (previous && previous.key !== key) return false;
+        fixed.set(id, { cells, key });
     }
-    const capacity = (cell: number) => possible.sizes[possible.roots[cell]!]!;
-    return (a: number, b: number, same: boolean) => {
-        const u = roots[a]!,
-            v = roots[b]!;
-        if (u === v) return false;
-        // Twins need equal area even before either shape is fixed.
-        if (same && (sizes[u]! > capacity(b) || sizes[v]! > capacity(a))) return false;
-        if (!closed.has(u) || !closed.has(v)) return true;
-        if (sizes[u] !== sizes[v]) return !same;
-        return (key(u) === key(v)) === same;
-    };
+    for (const { a, b, same } of links) {
+        const left = fixed.get(find(a));
+        if (!same && left && left.key === fixed.get(find(b))?.key) return false;
+    }
+    for (const r of members) {
+        const id = find(r);
+        if (minimum.get(id)! > possible.sizes[possible.roots[r]!]!) return false;
+        const shape = fixed.get(id);
+        if (!shape || closed.has(r)) continue;
+        if (sizes[r]! > shape.cells.length) return false;
+        if (ctx.candidates) {
+            ctx.retain((p) => !p.cells.includes(r) || p.key === shape.key);
+            continue;
+        }
+        // A large shape can have up to eight placements per cell at one anchor.
+        // Skip costly enumeration as a whole, never prune from an incomplete list.
+        if (shape.cells.length > 128) continue;
+        const options = copies(board, shape.cells, r).filter((p) => compatiblePlacement(ctx, p));
+        if (!forceCommonEdges(ctx, options)) return false;
+    }
+    return true;
 }

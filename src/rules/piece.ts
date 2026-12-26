@@ -2,10 +2,9 @@ import { Schema } from "effect";
 
 import type { BranchContext } from "../engine/branches.ts";
 
-import { Joined, Separated } from "../engine/model.ts";
 import { definePlugin, edgeFields } from "../engine/plugin.ts";
 import { compilePool, maskShapeKey } from "../shapes.ts";
-import { placementBranch } from "./placement-branch.ts";
+import { placementBranch, compatiblePlacement, forceCommonEdges } from "./placement-branch.ts";
 
 export const piece = definePlugin(
     "Piece",
@@ -30,11 +29,7 @@ export const piece = definePlugin(
         );
         function options(ctx: BranchContext) {
             return (ctx.candidates ?? placements).filter(
-                (p) =>
-                    p.cells.includes(cell) &&
-                    ctx.allows(p) &&
-                    p.inside.every((i) => ctx.edge(i) !== Separated) &&
-                    p.boundary.every((i) => ctx.edge(i) !== Joined),
+                (p) => p.cells.includes(cell) && compatiblePlacement(ctx, p),
             );
         }
         return {
@@ -48,15 +43,7 @@ export const piece = definePlugin(
             validate: (solution) => solution.shapeOf(cell) === key,
             propagate(ctx) {
                 // Only the marked region needs a placement. Other regions may be arbitrary.
-                const candidates = options(ctx);
-                const first = candidates[0];
-                if (!first) return false;
-                for (const i of first.inside)
-                    if (candidates.every((p) => p.inside.includes(i)) && !ctx.join(i)) return false;
-                for (const i of first.boundary)
-                    if (candidates.every((p) => p.boundary.includes(i)) && !ctx.separate(i))
-                        return false;
-                return true;
+                return forceCommonEdges(ctx, options(ctx));
             },
         };
     },

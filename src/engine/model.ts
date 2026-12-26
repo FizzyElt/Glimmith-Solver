@@ -25,6 +25,7 @@ export interface Solution {
 }
 export interface Constraint {
     readonly name: string;
+    readonly probeEdges?: boolean;
     readonly placements?: readonly Placement[];
     // Optional exhaustive source, evaluated only if no explicit pool was supplied.
     fallbackPlacements?(): readonly Placement[] | undefined;

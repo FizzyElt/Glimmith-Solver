@@ -2,11 +2,13 @@ import type { Puzzle } from "./engine/model.ts";
 
 import { selectBranches } from "./engine/branches.ts";
 import { Unknown } from "./engine/model.ts";
+import { probeEdges } from "./engine/probe.ts";
 import { propagateState } from "./propagate.ts";
 import { validate } from "./validate.ts";
 
 export function* solutions(p: Puzzle): Generator<number[]> {
-    const stack = [p.initial.slice()];
+    const stack: Uint8Array[] = [p.initial.slice()];
+    const probe = p.constraints.some((c) => c.probeEdges);
     while (stack.length) {
         const state = stack.pop()!;
         const ctx = propagateState(p, state);
@@ -17,7 +19,20 @@ export function* solutions(p: Puzzle): Generator<number[]> {
             if (labels) yield labels;
             continue;
         }
-        for (const branch of selectBranches(ctx, p.constraints, edge)) {
+        const branches = selectBranches(ctx, p.constraints, edge);
+        if (
+            probe &&
+            !ctx.candidates &&
+            branches.length === 2 &&
+            branches.every((b) => b.assignments.length === 1)
+        ) {
+            const children = probeEdges(p, state);
+            if (children) {
+                stack.push(...children);
+                continue;
+            }
+        }
+        for (const branch of branches) {
             const child = state.slice();
             for (const { edge, value } of branch.assignments) child[edge] = value;
             stack.push(child);
