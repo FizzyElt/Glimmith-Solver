@@ -6,7 +6,11 @@
   "scripts": {
     "test": "node --test tests/*.test.ts",
     "typecheck": "tsc --noEmit",
-    "dev": "node src/main.ts"
+    "dev": "node src/main.ts",
+    "editor": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test:editor": "vite build && playwright test"
   },
   "keywords": [],
   "author": "",
@@ -21,11 +25,21 @@
   "packageManager": "pnpm@12.31.0",
   "type": "module",
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@stylexjs/unplugin": "^0.19.2",
     "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
     "oxfmt": "^0.84.0",
-    "typescript": "^7.1.2"
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
   },
   "dependencies": {
-    "effect": "^4.2.2"
+    "@fontsource-variable/noto-sans-tc": "^5.3.2",
+    "@stylexjs/stylex": "^0.19.2",
+    "effect": "^4.2.2",
+    "lucide-react": "^1.96.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   }
 }

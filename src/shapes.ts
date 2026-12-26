@@ -116,3 +116,7 @@ export function compilePool(
     }
     return { keys: new Set(variants.keys()), placements };
 }
+
+export function maskShapeKey(rows:readonly string[]){
+    return canonical(orientations(readShape(rows)));
+}
