@@ -4,7 +4,9 @@ import { useRef, useState } from "react";
 
 import type { Draft } from "./model.ts";
 
+import { kinds } from "../rules/rose-window.ts";
 import { resize, addShape } from "./model.ts";
+import { roseLabels } from "./roses.ts";
 import { s } from "./styles.ts";
 
 function Step({ label, value, set }: { label: string; value: number; set: (v: number) => void }) {
@@ -60,8 +62,27 @@ function Toggle({ label, on, click }: { label: string; on: boolean; click: () =>
     );
 }
 
-function ShapeDialog({ close, save }: { close: () => void; save: (shape: string[]) => void }) {
-    const [cells, draw] = useState(new Set<number>()),
+export function ShapeDialog({
+    close,
+    save,
+    initial,
+}: {
+    initial?: string[];
+    close: () => void;
+    save: (shape: string[]) => void;
+}) {
+    const columns = Math.max(7, initial?.[0]?.length ?? 0),
+        height = Math.max(7, initial?.length ?? 0);
+    const [cells, draw] = useState(
+            () =>
+                new Set(
+                    initial?.flatMap((row, y) =>
+                        Array.from(row, (c, x) => (c === "#" ? y * columns + x : -1)).filter(
+                            (i) => i >= 0,
+                        ),
+                    ),
+                ),
+        ),
         [error, setError] = useState("");
     const pen = useRef<boolean | null>(null);
     function paint(i: number) {
@@ -85,13 +106,14 @@ function ShapeDialog({ close, save }: { close: () => void; save: (shape: string[
             onCancel={close}
         >
             <div {...stylex.props(s.row, s.between)}>
-                <strong>繪製形狀</strong>
+                <strong>{initial ? "繪製拼塊" : "繪製形狀"}</strong>
                 <button aria-label="關閉" {...stylex.props(s.button, s.icon)} onClick={close}>
                     <X size={18} />
                 </button>
             </div>
             <div
                 {...stylex.props(s.draw)}
+                style={{ gridTemplateColumns: `repeat(${columns},minmax(0,1fr))` }}
                 onPointerLeave={() => (pen.current = null)}
                 onPointerUp={() => (pen.current = null)}
                 onPointerCancel={() => (pen.current = null)}
@@ -102,7 +124,7 @@ function ShapeDialog({ close, save }: { close: () => void; save: (shape: string[
                     if (i !== undefined && e.buttons) paint(+i);
                 }}
             >
-                {Array.from({ length: 49 }, (_, i) => (
+                {Array.from({ length: columns * height }, (_, i) => (
                     <button
                         key={i}
                         data-pixel={i}
@@ -131,9 +153,9 @@ function ShapeDialog({ close, save }: { close: () => void; save: (shape: string[
                     onClick={() => {
                         try {
                             save(
-                                Array.from({ length: 7 }, (_, y) =>
-                                    Array.from({ length: 7 }, (_, x) =>
-                                        cells.has(y * 7 + x) ? "#" : ".",
+                                Array.from({ length: height }, (_, y) =>
+                                    Array.from({ length: columns }, (_, x) =>
+                                        cells.has(y * columns + x) ? "#" : ".",
                                     ).join(""),
                                 ),
                             );
@@ -143,7 +165,7 @@ function ShapeDialog({ close, save }: { close: () => void; save: (shape: string[
                         }
                     }}
                 >
-                    加入形狀池
+                    {initial ? "儲存拼塊" : "加入形狀池"}
                 </button>
             </div>
         </dialog>
@@ -190,6 +212,16 @@ export function Settings({ draft: d, update }: { draft: Draft; update: (d: Draft
                 ) : (
                     <div {...stylex.props(s.small)}>每個區域包含相同格數</div>
                 )}
+                <div {...stylex.props(s.divider)} />
+                <div {...stylex.props(s.row, s.between)}>
+                    相異
+                    <Toggle
+                        label="相異"
+                        on={d.mismatch}
+                        click={() => update({ ...d, mismatch: !d.mismatch })}
+                    />
+                </div>
+                <div {...stylex.props(s.small)}>所有區域的形狀都必須不同</div>
                 <div {...stylex.props(s.divider)} />
                 <div {...stylex.props(s.row, s.between)}>
                     形狀池
@@ -263,6 +295,26 @@ export function Settings({ draft: d, update }: { draft: Draft; update: (d: Draft
             </section>
             <section {...stylex.props(s.section)}>
                 <h3 {...stylex.props(s.caption, s.space)}>盤面統計</h3>
+                <div {...stylex.props(s.row, s.between, s.small)}>
+                    面積數字<span>{Object.keys(d.areas).length}</span>
+                </div>
+                <div {...stylex.props(s.row, s.between, s.small)}>
+                    拼塊<span>{Object.keys(d.pieces).length}</span>
+                </div>
+                <div {...stylex.props(s.row, s.between, s.small)}>
+                    圍欄<span>{Object.keys(d.fences).length}</span>
+                </div>
+                {kinds.map((kind) => {
+                    const count = Object.values(d.roses).filter((k) => k === kind).length;
+                    return (
+                        count > 0 && (
+                            <div key={kind} {...stylex.props(s.row, s.between, s.small)}>
+                                {roseLabels[kind]}
+                                <span>{count}</span>
+                            </div>
+                        )
+                    );
+                })}
                 {(
                     [
                         ["Twins", "雙生"],

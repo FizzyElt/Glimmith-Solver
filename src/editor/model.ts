@@ -1,13 +1,21 @@
+import type { Pattern } from "../rules/palisade.ts";
+import type { RoseKind } from "../rules/rose-window.ts";
+
 import { decodePuzzle } from "../puzzle.ts";
 import { maskShapeKey } from "../shapes.ts";
 
 export type Mark = "Twins" | "AntiTwins" | "Joined" | "Separated";
-export type Tool = Mark | "cell" | "erase";
+export type Tool = RoseKind | Mark | "palisade" | "area" | "piece" | "cell" | "erase";
 export interface Draft {
+    areas: Record<string, number>;
+    fences: Record<string, Pattern>;
+    pieces: Record<string, string[]>;
+    roses: Record<string, RoseKind>;
     rows: string[];
     marks: Record<string, Mark>;
     shapes: string[][];
     pool: boolean;
+    mismatch: boolean;
     size: number | null;
 }
 export const id = (x: number, y: number, down: boolean) => [x, y, Number(down)].join(",");
@@ -34,7 +42,15 @@ export function resize(
             return rows[y]?.[x] === "#" && rows[y + Number(down)]?.[x + Number(!down)] === "#";
         }),
     );
-    return { ...d, rows, marks };
+    const inside = ([key]: [string, unknown]) => {
+        const { x, y } = position(key);
+        return rows[y]?.[x] === "#";
+    };
+    const areas = Object.fromEntries(Object.entries(d.areas).filter(inside));
+    const fences = Object.fromEntries(Object.entries(d.fences).filter(inside));
+    const pieces = Object.fromEntries(Object.entries(d.pieces).filter(inside));
+    const roses = Object.fromEntries(Object.entries(d.roses).filter(inside));
+    return { ...d, rows, marks, roses, pieces, fences, areas };
 }
 
 export function toJSON(d: Draft) {
@@ -47,7 +63,25 @@ export function toJSON(d: Draft) {
         if (mark === "Joined" || mark === "Separated") givens.push({ ...edge, state: mark });
         else clues.push({ ...edge, _tag: mark });
     }
+    for (const [key, size] of Object.entries(d.areas)) {
+        const { x, y } = position(key);
+        clues.push({ _tag: "Area" as const, cell: [x, y], size });
+    }
+    for (const [key, pattern] of Object.entries(d.fences)) {
+        const { x, y } = position(key);
+        clues.push({ _tag: "Palisade" as const, cell: [x, y], pattern });
+    }
+    for (const [key, shape] of Object.entries(d.pieces)) {
+        const { x, y } = position(key);
+        clues.push({ _tag: "Piece" as const, cell: [x, y], shape });
+    }
+    const symbols = Object.entries(d.roses).map(([key, kind]) => {
+        const { x, y } = position(key);
+        return { cell: [x, y], kind };
+    });
+    if (symbols.length) rules.push({ _tag: "RoseWindow", symbols });
     if (d.size !== null) rules.push({ _tag: "RegionSize", size: d.size });
+    if (d.mismatch) rules.push({ _tag: "Mismatch" as const });
     if (d.pool) rules.push({ _tag: "ShapePool", shapes: d.shapes });
     return {
         version: 1,
@@ -62,18 +96,41 @@ export function fromJSON(input: unknown): Draft {
     const { width, height } = decodePuzzle(input);
     const { board, clues, givens, rules } = input as ReturnType<typeof toJSON>;
     const marks: Draft["marks"] = {};
+    const areas: Draft["areas"] = {};
+    const fences: Draft["fences"] = {};
+    const pieces: Draft["pieces"] = {};
     for (const edge of [...givens, ...clues]) {
+        if ("size" in edge) {
+            areas[edge.cell.join(",")] = edge.size;
+            continue;
+        }
+        if ("pattern" in edge) {
+            fences[edge.cell.join(",")] = edge.pattern;
+            continue;
+        }
+        if ("shape" in edge) {
+            pieces[edge.cell.join(",")] = edge.shape;
+            continue;
+        }
         const { cell, direction } = edge;
         const x = cell[0]! - Number(direction === "Left"),
             y = cell[1]! - Number(direction === "Up");
         marks[id(x, y, direction === "Down" || direction === "Up")] =
             "state" in edge ? edge.state : edge._tag;
     }
+    const roses: Draft["roses"] = {};
+    for (const { cell, kind } of rules.find((r) => "symbols" in r)?.symbols ?? [])
+        roses[cell.join(",")] = kind;
     const shapes = rules.find((r) => "shapes" in r)?.shapes ?? [];
     return {
         rows: board.mask ?? Array<string>(height).fill("#".repeat(width)),
         marks,
+        areas,
+        fences,
+        pieces,
+        roses,
         shapes,
+        mismatch: rules.some((rule) => rule._tag === "Mismatch"),
         pool: shapes.length > 0,
         size: rules.find((r) => "size" in r)?.size ?? null,
     };

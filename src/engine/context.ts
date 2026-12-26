@@ -25,15 +25,23 @@ function components(p: Board, state: Uint8Array, includeUnknown: boolean) {
 
 export class SolverContext {
     readonly board: Board;
+    readonly #constraints: Puzzle["constraints"];
     readonly #state: Uint8Array;
     #candidates: readonly Placement[] | undefined;
     #regions: ReturnType<typeof components> | undefined;
+    // A rule may offer mutually exclusive, exhaustive placements for one region.
+    branches: readonly Placement[] | undefined;
+    suggestPlacements(options: readonly Placement[]) {
+        if (options.length > 1 && (!this.branches || options.length < this.branches.length))
+            this.branches = options;
+    }
     #revision = 0;
     get revision() {
         return this.#revision;
     }
     constructor(p: Puzzle, state: Uint8Array) {
         this.board = p;
+        this.#constraints = p.constraints;
         this.#state = state;
         this.#candidates = p.constraints.find((c) => c.placements)?.placements;
     }
@@ -58,6 +66,9 @@ export class SolverContext {
         if (value === Joined) this.#regions = undefined;
         this.#revision++;
         return true;
+    }
+    allows(p: Placement) {
+        return this.#constraints.every((c) => !c.acceptsPlacement || c.acceptsPlacement(p));
     }
     get candidates() {
         return this.#candidates;

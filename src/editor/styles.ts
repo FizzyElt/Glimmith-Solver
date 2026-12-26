@@ -78,6 +78,8 @@ export const s = stylex.create({
     section: { padding: 20, borderBottom: line },
     title: { fontWeight: 600, fontSize: 15, marginBlock: 0 },
     caption: { fontSize: 12, fontWeight: 550, letterSpacing: "1px", color: muted, marginBlock: 0 },
+    fences: { display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 3, marginTop: 5 },
+    fence: { paddingInline: 0, minWidth: 34, height: 36 },
     tools: {
         backgroundColor: "#191c26",
         minWidth: 0,
@@ -89,14 +91,14 @@ export const s = stylex.create({
         flexWrap: { default: "nowrap", [mobile]: "wrap" },
     },
     tool: {
-        height: { default: 44, [mobile]: 38 },
+        height: { default: 40, "@media (max-height: 780px)": 35, [mobile]: 38 },
         justifyContent: "flex-start",
         gap: { default: 12, [mobile]: 6 },
         color: "#c7cadd",
         paddingInline: { default: 14, [mobile]: 9 },
     },
     active: { backgroundColor: { default: "#372f54", ":hover": "#403661" }, color: "#c9b6ff" },
-    divider: { height: 1, backgroundColor: "#2c303f", marginBlock: 14 },
+    divider: { height: 1, backgroundColor: "#2c303f", marginBlock: 9 },
     space: { marginBottom: 16 },
     small: { fontSize: 13, color: muted, lineHeight: 1.7 },
     full: { width: "100%" },
@@ -154,6 +156,7 @@ export const s = stylex.create({
         borderRadius: 8,
         marginTop: 6,
     },
+    areaInput: { height: 48, fontSize: 20 },
     number: {
         color: "#f1f0fa",
         fontSize: 15,
@@ -213,7 +216,6 @@ export const s = stylex.create({
     },
     draw: {
         display: "grid",
-        gridTemplateColumns: "repeat(7,1fr)",
         gap: 3,
         marginBlock: 20,
         touchAction: "none",

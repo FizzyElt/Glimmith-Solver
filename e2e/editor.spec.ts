@@ -66,3 +66,149 @@ test("small screens keep the board and settings in reach", async ({ page }) => {
     await page.getByLabel("增加寬度").click();
     await expect(page.getByText("36 / 36")).toBeVisible();
 });
+
+test("draw, erase and solve a rose window", async ({ page }) => {
+    await page.goto("/");
+    await page.locator("input[type=file]").setInputFiles("fixtures/rose-window.json");
+    const click = (name: string) => page.getByRole("button", { name, exact: true }).click();
+    const board = page.getByLabel("盤面", { exact: true });
+    await expect(board.locator('svg[width="40"]')).toHaveCount(6);
+    const point = () =>
+        board.evaluate((el) => {
+            const p = new DOMPoint(40, 40).matrixTransform((el as SVGSVGElement).getScreenCTM()!);
+            return { x: p.x, y: p.y };
+        });
+    await click("橡皮擦");
+    await point().then(({ x, y }) => page.mouse.click(x, y));
+    await expect(board.locator('svg[width="40"]')).toHaveCount(5);
+    await click("紅圓窗");
+    await point().then(({ x, y }) => page.mouse.click(x, y));
+    await click("求解");
+    await expect(page.getByRole("status")).toContainText("唯一解");
+    await expect(board.locator('svg[width="40"]')).toHaveCount(6);
+});
+
+test("place all five rose window kinds and solve", async ({ page }) => {
+    await page.goto("/");
+    const click = (name: string) => page.getByRole("button", { name, exact: true }).click();
+    await click("新盤面");
+    const board = page.getByLabel("盤面", { exact: true });
+    for (const [i, name] of ["紅圓窗", "綠菱窗", "藍方窗", "黃星窗", "紫六角窗"].entries()) {
+        await click(name);
+        const point = await board.evaluate((el, index) => {
+            const p = new DOMPoint(40 + 80 * index, 40).matrixTransform(
+                (el as SVGSVGElement).getScreenCTM()!,
+            );
+            return { x: p.x, y: p.y };
+        }, i);
+        await page.mouse.click(point.x, point.y);
+    }
+    await expect(board.locator('svg[width="40"]')).toHaveCount(5);
+    await click("求解");
+    await expect(page.getByRole("status")).toContainText("1 個區域");
+});
+
+test("edit a piece, solve the sample, erase and redraw", async ({ page }) => {
+    await page.goto("/");
+    await page.locator("input[type=file]").setInputFiles("fixtures/piece.json");
+    const click = (name: string) => page.getByRole("button", { name, exact: true }).click();
+    const board = page.getByLabel("盤面", { exact: true });
+    const pieces = board.locator('g[aria-label="拼塊"]');
+    await expect(pieces).toHaveCount(3);
+    const cell = async () => {
+        const { x, y } = await board.evaluate((el) => {
+            const p = new DOMPoint(280, 200).matrixTransform((el as SVGSVGElement).getScreenCTM()!);
+            return { x: p.x, y: p.y };
+        });
+        await page.mouse.click(x, y);
+    };
+    await click("拼塊");
+    await cell();
+    await expect(page.getByRole("dialog")).toContainText("面積 8 格");
+    await click("儲存拼塊");
+    await click("求解");
+    await expect(page.getByRole("status")).toContainText("4 個區域");
+    await click("橡皮擦");
+    await cell();
+    await expect(pieces).toHaveCount(2);
+    await click("拼塊");
+    await cell();
+    await click("形狀格 1");
+    await click("形狀格 2");
+    await click("儲存拼塊");
+    await expect(pieces).toHaveCount(3);
+});
+
+test("toggle global mismatch and restore it on import", async ({ page }) => {
+    await page.goto("/");
+    const toggle = page.getByRole("switch", { name: "相異", exact: true });
+    await toggle.click();
+    await page.getByRole("button", { name: "求解" }).click();
+    await expect(page.getByRole("status")).toContainText("無解");
+    const download = page.waitForEvent("download");
+    await page.getByRole("button", { name: "匯出 JSON" }).click();
+    const file = await (await download).path();
+    await page.getByRole("button", { name: "新盤面" }).click();
+    await expect(toggle).not.toBeChecked();
+    await page.locator("input[type=file]").setInputFiles(file);
+    await expect(toggle).toBeChecked();
+});
+
+test("restore a missing palisade and solve six islands", async ({ page }) => {
+    await page.goto("/");
+    await page.locator("input[type=file]").setInputFiles("fixtures/palisade.json");
+    const click = (name: string) => page.getByRole("button", { name, exact: true }).click();
+    const board = page.getByLabel("盤面", { exact: true });
+    const fences = board.locator('g[aria-label^="圍欄"]');
+    await expect(fences).toHaveCount(17);
+    const mark = async () => {
+        const { x, y } = await board.evaluate((el) => {
+            const p = new DOMPoint(40, 120).matrixTransform((el as SVGSVGElement).getScreenCTM()!);
+            return { x: p.x, y: p.y };
+        });
+        await page.mouse.click(x, y);
+    };
+    await click("橡皮擦");
+    await mark();
+    await expect(fences).toHaveCount(16);
+    await click("圍欄");
+    await click("單邊");
+    await mark();
+    await expect(fences).toHaveCount(17);
+    await click("求解");
+    await expect(page.getByRole("status")).toContainText("唯一解");
+    await expect(page.getByRole("status")).toContainText("13 個區域");
+});
+
+test("place, edit, solve and erase an area number", async ({ page }) => {
+    await page.goto("/");
+    const click = (name: string) => page.getByRole("button", { name, exact: true }).click();
+    const board = page.getByLabel("盤面", { exact: true });
+    const cell = async () => {
+        const { x, y } = await board.evaluate((el) => {
+            const p = new DOMPoint(40, 40).matrixTransform((el as SVGSVGElement).getScreenCTM()!);
+            return { x: p.x, y: p.y };
+        });
+        await page.mouse.click(x, y);
+    };
+    await click("新盤面");
+    await click("面積");
+    await cell();
+    const input = page.getByLabel("面積格數");
+    await input.fill("18");
+    await input.press("Enter");
+    await expect(board.getByText("18", { exact: true })).toBeVisible();
+    await cell();
+    await expect(input).toHaveValue("18");
+    await input.fill("30");
+    await click("儲存面積");
+    await click("求解");
+    await expect(page.getByRole("status")).toContainText("唯一解");
+    await click("橡皮擦");
+    await cell();
+    await expect(board.getByText("30", { exact: true })).toHaveCount(0);
+    await page.locator("input[type=file]").setInputFiles("fixtures/area.json");
+    await expect(board.getByText("18", { exact: true })).toHaveCount(5);
+    await click("求解");
+    await expect(page.getByRole("status")).toContainText("4 個區域", { timeout: 15000 });
+});

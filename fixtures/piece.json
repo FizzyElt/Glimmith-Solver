@@ -1,0 +1,33 @@
+{
+    "version": 1,
+    "board": { "width": 9, "height": 7 },
+    "givens": [],
+    "rules": [
+        {
+            "_tag": "RoseWindow",
+            "symbols": [
+                { "cell": [3, 1], "kind": "blue" },
+                { "cell": [4, 1], "kind": "red" },
+                { "cell": [7, 1], "kind": "blue" },
+                { "cell": [1, 2], "kind": "red" },
+                { "cell": [4, 2], "kind": "yellow" },
+                { "cell": [2, 3], "kind": "blue" },
+                { "cell": [4, 3], "kind": "green" },
+                { "cell": [6, 3], "kind": "green" },
+                { "cell": [7, 3], "kind": "yellow" },
+                { "cell": [2, 4], "kind": "yellow" },
+                { "cell": [3, 4], "kind": "green" },
+                { "cell": [4, 4], "kind": "red" },
+                { "cell": [8, 4], "kind": "blue" },
+                { "cell": [7, 5], "kind": "green" },
+                { "cell": [8, 5], "kind": "red" },
+                { "cell": [6, 6], "kind": "yellow" }
+            ]
+        }
+    ],
+    "clues": [
+        { "_tag": "Piece", "cell": [3, 2], "shape": [".#..", ".###", "###.", "..#."] },
+        { "_tag": "Piece", "cell": [5, 3], "shape": ["####", "#..#", "...#", "..##"] },
+        { "_tag": "Piece", "cell": [7, 4], "shape": ["...#", "..##", ".###", "####"] }
+    ]
+}

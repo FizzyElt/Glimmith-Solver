@@ -25,6 +25,7 @@ export interface Solution {
 export interface Constraint {
     readonly name: string;
     readonly placements?: readonly Placement[];
+    acceptsPlacement?(placement: Placement): boolean;
     propagate?(ctx: SolverContext): boolean;
     validate(solution: Solution): boolean;
 }

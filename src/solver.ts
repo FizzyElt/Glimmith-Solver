@@ -1,14 +1,24 @@
 import type { Puzzle } from "./engine/model.ts";
 
 import { Joined, Separated, Unknown } from "./engine/model.ts";
-import { propagate } from "./propagate.ts";
+import { propagateState } from "./propagate.ts";
 import { validate } from "./validate.ts";
 
 export function* solutions(p: Puzzle): Generator<number[]> {
     const stack = [p.initial.slice()];
     while (stack.length) {
         const state = stack.pop()!;
-        if (!propagate(p, state)) continue;
+        const ctx = propagateState(p, state);
+        if (!ctx) continue;
+        if (ctx.branches) {
+            for (const placement of ctx.branches) {
+                const child = state.slice();
+                for (const i of placement.inside) child[i] = Joined;
+                for (const i of placement.boundary) child[i] = Separated;
+                stack.push(child);
+            }
+            continue;
+        }
         const edge = state.indexOf(Unknown);
         if (edge === -1) {
             const labels = validate(p, state);

@@ -77,6 +77,7 @@ export function compilePool(
     height: number,
     active: readonly boolean[],
     edges: readonly Edge[],
+    anchor?: number,
 ) {
     if (!shapes.length) throw new Error("ShapePool must contain at least one shape");
     const variants = new Map<string, { shape: Point[]; key: string }>();
@@ -97,7 +98,16 @@ export function compilePool(
         const maxY = Math.max(...shape.map(([, y]) => y));
         for (let y = 0; y + maxY < height; y++) {
             for (let x = 0; x + maxX < width; x++) {
+                if (
+                    anchor !== undefined &&
+                    (anchor % width < x ||
+                        anchor % width > x + maxX ||
+                        Math.floor(anchor / width) < y ||
+                        Math.floor(anchor / width) > y + maxY)
+                )
+                    continue;
                 const cells = shape.map(([dx, dy]) => (y + dy) * width + x + dx);
+                if (anchor !== undefined && !cells.includes(anchor)) continue;
                 if (cells.some((c) => !active[c])) continue;
                 // Interior edges occur twice, boundary edges only once.
                 const boundary = new Set<number>();
@@ -117,6 +127,6 @@ export function compilePool(
     return { keys: new Set(variants.keys()), placements };
 }
 
-export function maskShapeKey(rows:readonly string[]){
+export function maskShapeKey(rows: readonly string[]) {
     return canonical(orientations(readShape(rows)));
 }

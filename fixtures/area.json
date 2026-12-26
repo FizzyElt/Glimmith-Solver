@@ -1,0 +1,71 @@
+{
+    "version": 1,
+    "board": {
+        "width": 8,
+        "height": 8
+    },
+    "rules": [],
+    "clues": [
+        {
+            "_tag": "Area",
+            "cell": [1, 1],
+            "size": 18
+        },
+        {
+            "_tag": "Area",
+            "cell": [4, 1],
+            "size": 20
+        },
+        {
+            "_tag": "Area",
+            "cell": [5, 1],
+            "size": 19
+        },
+        {
+            "_tag": "Area",
+            "cell": [6, 1],
+            "size": 18
+        },
+        {
+            "_tag": "Area",
+            "cell": [2, 2],
+            "size": 7
+        },
+        {
+            "_tag": "Area",
+            "cell": [3, 2],
+            "size": 19
+        },
+        {
+            "_tag": "Area",
+            "cell": [4, 5],
+            "size": 18
+        },
+        {
+            "_tag": "Area",
+            "cell": [5, 5],
+            "size": 7
+        },
+        {
+            "_tag": "Area",
+            "cell": [1, 6],
+            "size": 18
+        },
+        {
+            "_tag": "Area",
+            "cell": [2, 6],
+            "size": 19
+        },
+        {
+            "_tag": "Area",
+            "cell": [3, 6],
+            "size": 20
+        },
+        {
+            "_tag": "Area",
+            "cell": [6, 6],
+            "size": 18
+        }
+    ],
+    "givens": []
+}

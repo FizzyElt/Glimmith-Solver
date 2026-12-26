@@ -1,6 +1,7 @@
-import "@fontsource-variable/noto-sans-tc";
 import * as stylex from "@stylexjs/stylex";
 import {
+    Puzzle,
+    Hash,
     Upload,
     Download,
     Play,
@@ -19,13 +20,18 @@ import {
 } from "lucide-react";
 import { useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
+import "@fontsource-variable/noto-sans-tc";
 
+import type { Pattern } from "../rules/palisade.ts";
 import type { solve } from "../solver.ts";
 import type { Draft, Tool } from "./model.ts";
 
 import mixed from "../../fixtures/mixed.json" with { type: "json" };
-import { Board, SymbolIcon } from "./Board.tsx";
+import { kinds } from "../rules/rose-window.ts";
+import { Board, RoseIcon, SymbolIcon } from "./Board.tsx";
 import { fromJSON, toJSON } from "./model.ts";
+import { FencePicker, FenceIcon, names } from "./Palisade.tsx";
+import { roseLabels } from "./roses.ts";
 import { Settings } from "./Settings.tsx";
 import { s } from "./styles.ts";
 if (import.meta.env.DEV) void import("virtual:stylex:runtime");
@@ -36,11 +42,24 @@ const tools = [
     ["Joined", "連接線", <Link2 size={19} />, "連接必須屬於同一區的格子"],
     ["Twins", "雙生", <SymbolIcon same />, "兩側區域必須形狀相同"],
     ["AntiTwins", "異生", <SymbolIcon same={false} />, "兩側區域必須形狀不同"],
-    ["erase", "橡皮擦", <Eraser size={19} />, "點擊或拖曳邊界，清除符號與線條"],
+    ...kinds.map(
+        (kind) =>
+            [
+                kind,
+                roseLabels[kind],
+                <RoseIcon kind={kind} />,
+                "每區須含每種已放置的窗花各一個",
+            ] as const,
+    ),
+    ["palisade", "圍欄", <FenceIcon pattern="corner" />, "選擇圍欄形狀，再點擊或拖曳格子"],
+    ["area", "面積", <Hash size={19} />, "點選格子，輸入所在區域的格數"],
+    ["piece", "拼塊", <Puzzle size={19} />, "點選格子，繪製或修改所在區域的形狀"],
+    ["erase", "橡皮擦", <Eraser size={19} />, "點擊格心或邊界清除標記"],
 ] as const;
 
 function App() {
     const [d, set] = useState(() => fromJSON(mixed));
+    const [pattern, setPattern] = useState<Pattern>("corner");
     const [tool, select] = useState<Tool>("cell");
     const [error, notify] = useState("");
     const [answer, show] = useState<ReturnType<typeof solve> | null>(null);
@@ -177,9 +196,9 @@ function App() {
                 <nav {...stylex.props(s.tools)} aria-label="工具">
                     {tools.map(([value, label, icon, help], i) => (
                         <div key={value}>
-                            {(i === 0 || i === 3) && (
+                            {(i === 0 || i === 3 || i === 5) && (
                                 <div {...stylex.props(s.caption, s.desktop, s.space)}>
-                                    {i === 0 ? "繪製工具" : "邊界符號"}
+                                    {i === 0 ? "繪製工具" : i === 3 ? "邊界符號" : "玫瑰窗"}
                                 </div>
                             )}
                             <button
@@ -196,10 +215,13 @@ function App() {
                                     select(value);
                                 }}
                             >
-                                {icon}
+                                {value === "palisade" ? <FenceIcon pattern={pattern} /> : icon}
                                 {label}
                             </button>
-                            {(i === 2 || i === 4) && (
+                            {value === "palisade" && tool === "palisade" && (
+                                <FencePicker pattern={pattern} select={setPattern} />
+                            )}
+                            {(i === 2 || i === 4 || i === tools.length - 5) && (
                                 <div {...stylex.props(s.divider, s.desktop, s.full)} />
                             )}
                         </div>
@@ -215,7 +237,12 @@ function App() {
                                         ...d,
                                         rows: d.rows.map((r) => "#".repeat(r.length)),
                                         marks: {},
+                                        roses: {},
+                                        areas: {},
+                                        fences: {},
+                                        pieces: {},
                                         pool: false,
+                                        mismatch: false,
                                         shapes: [],
                                         size: null,
                                     })
@@ -252,15 +279,36 @@ function App() {
                             <button
                                 {...stylex.props(s.button, s.icon)}
                                 title="清除所有邊界和符號"
-                                disabled={!Object.keys(d.marks).length}
-                                onClick={() => update({ ...d, marks: {} })}
+                                disabled={
+                                    !Object.keys(d.marks).length &&
+                                    !Object.keys(d.roses).length &&
+                                    !Object.keys(d.pieces).length &&
+                                    !Object.keys(d.fences).length &&
+                                    !Object.keys(d.areas).length
+                                }
+                                onClick={() =>
+                                    update({
+                                        ...d,
+                                        marks: {},
+                                        roses: {},
+                                        areas: {},
+                                        fences: {},
+                                        pieces: {},
+                                    })
+                                }
                             >
                                 <Trash2 size={17} />
                             </button>
                         </div>
                     </div>
                     <div {...stylex.props(s.stage)}>
-                        <Board draft={d} tool={tool} change={update} labels={labels} />
+                        <Board
+                            pattern={pattern}
+                            draft={d}
+                            tool={tool}
+                            change={update}
+                            labels={labels}
+                        />
                     </div>
                     <div role="status" {...stylex.props(s.status, !!error && s.error)}>
                         {error ||
@@ -282,7 +330,10 @@ function App() {
                             ) : (
                                 <>
                                     <MousePointer2 size={15} />
-                                    {tools.find((t) => t[0] === tool)?.[3]} · 右鍵清除邊界
+                                    {tool === "palisade"
+                                        ? names[pattern] + " · 點擊格子放置，方向可旋轉"
+                                        : tools.find((t) => t[0] === tool)?.[3]}{" "}
+                                    · 右鍵清除標記
                                 </>
                             ))}
                     </div>

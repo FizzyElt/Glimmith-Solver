@@ -7,11 +7,11 @@ export const regionSize = definePlugin(
     "rules",
     Schema.Struct({ _tag: Schema.Literal("RegionSize"), size: positive }),
     ({ size: target }) => ({
+        acceptsPlacement: (c) => c.cells.length === target,
         validate: ({ regions }) => regions.every((region) => region.length === target),
         propagate(ctx) {
             const p = ctx.board;
             const { roots, sizes } = ctx.regions;
-            ctx.retain((c) => c.cells.length === target);
             if (sizes.some((n) => n > target)) return false;
             const exits = new Int32Array(roots.length);
             const last = new Int32Array(roots.length);

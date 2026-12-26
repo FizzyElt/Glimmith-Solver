@@ -1,0 +1,19 @@
+{
+    "version": 1,
+    "board": { "width": 3, "height": 4 },
+    "rules": [
+        {
+            "_tag": "RoseWindow",
+            "symbols": [
+                { "cell": [0, 0], "kind": "red" },
+                { "cell": [0, 1], "kind": "green" },
+                { "cell": [1, 1], "kind": "red" },
+                { "cell": [0, 2], "kind": "green" },
+                { "cell": [0, 3], "kind": "blue" },
+                { "cell": [1, 3], "kind": "blue" }
+            ]
+        }
+    ],
+    "givens": [],
+    "clues": []
+}
