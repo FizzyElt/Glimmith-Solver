@@ -16,6 +16,7 @@ export interface Draft {
     shapes: string[][];
     pool: boolean;
     mismatch: boolean;
+    mixing: boolean;
     size: number | null;
 }
 export const id = (x: number, y: number, down: boolean) => [x, y, Number(down)].join(",");
@@ -82,6 +83,7 @@ export function toJSON(d: Draft) {
     if (symbols.length) rules.push({ _tag: "RoseWindow", symbols });
     if (d.size !== null) rules.push({ _tag: "RegionSize", size: d.size });
     if (d.mismatch) rules.push({ _tag: "Mismatch" as const });
+    if (d.mixing) rules.push({ _tag: "Mixing" as const });
     if (d.pool) rules.push({ _tag: "ShapePool", shapes: d.shapes });
     return {
         version: 1,
@@ -131,6 +133,7 @@ export function fromJSON(input: unknown): Draft {
         roses,
         shapes,
         mismatch: rules.some((rule) => rule._tag === "Mismatch"),
+        mixing: rules.some((rule) => rule._tag === "Mixing"),
         pool: shapes.length > 0,
         size: rules.find((r) => "size" in r)?.size ?? null,
     };

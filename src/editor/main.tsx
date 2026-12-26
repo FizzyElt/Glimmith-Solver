@@ -243,6 +243,7 @@ function App() {
                                         pieces: {},
                                         pool: false,
                                         mismatch: false,
+                                        mixing: false,
                                         shapes: [],
                                         size: null,
                                     })

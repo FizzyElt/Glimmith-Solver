@@ -224,6 +224,16 @@ export function Settings({ draft: d, update }: { draft: Draft; update: (d: Draft
                 <div {...stylex.props(s.small)}>所有區域的形狀都必須不同</div>
                 <div {...stylex.props(s.divider)} />
                 <div {...stylex.props(s.row, s.between)}>
+                    混合
+                    <Toggle
+                        label="混合"
+                        on={d.mixing}
+                        click={() => update({ ...d, mixing: !d.mixing })}
+                    />
+                </div>
+                <div {...stylex.props(s.small)}>共邊的區域必須形狀不同</div>
+                <div {...stylex.props(s.divider)} />
+                <div {...stylex.props(s.row, s.between)}>
                     形狀池
                     <Toggle
                         label="形狀池"

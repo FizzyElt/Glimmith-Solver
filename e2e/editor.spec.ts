@@ -212,3 +212,16 @@ test("place, edit, solve and erase an area number", async ({ page }) => {
     await click("求解");
     await expect(page.getByRole("status")).toContainText("4 個區域", { timeout: 15000 });
 });
+
+test("mixing toggle, import and solve with area clues", async ({ page }) => {
+    await page.goto("/");
+    const toggle = page.getByRole("switch", { name: "混合", exact: true });
+    await toggle.click();
+    await expect(toggle).toBeChecked();
+    await page.getByRole("button", { name: "新盤面" }).click();
+    await expect(toggle).not.toBeChecked();
+    await page.locator("input[type=file]").setInputFiles("fixtures/mixing.json");
+    await expect(toggle).toBeChecked();
+    await page.getByRole("button", { name: "求解" }).click();
+    await expect(page.getByRole("status")).toContainText("唯一解");
+});

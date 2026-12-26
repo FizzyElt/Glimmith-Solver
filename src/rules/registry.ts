@@ -1,5 +1,6 @@
 import { area } from "./area.ts";
 import { mismatch } from "./mismatch.ts";
+import { mixing } from "./mixing.ts";
 import { palisade } from "./palisade.ts";
 import { piece } from "./piece.ts";
 import { regionSize } from "./region-size.ts";
@@ -11,6 +12,7 @@ export const plugins = [
     area,
     palisade,
     mismatch,
+    mixing,
     piece,
     regionSize,
     shapePool,

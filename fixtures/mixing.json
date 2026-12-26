@@ -1,0 +1,190 @@
+{
+  "version": 1,
+  "board": {
+    "width": 9,
+    "height": 5,
+    "mask": [
+      ".#######.",
+      "#########",
+      "#########",
+      "#########",
+      ".#######."
+    ]
+  },
+  "rules": [
+    {
+      "_tag": "Mixing"
+    }
+  ],
+  "clues": [
+    {
+      "_tag": "Area",
+      "cell": [
+        1,
+        0
+      ],
+      "size": 2
+    },
+    {
+      "_tag": "Area",
+      "cell": [
+        3,
+        0
+      ],
+      "size": 3
+    },
+    {
+      "_tag": "Area",
+      "cell": [
+        4,
+        0
+      ],
+      "size": 3
+    },
+    {
+      "_tag": "Area",
+      "cell": [
+        5,
+        0
+      ],
+      "size": 3
+    },
+    {
+      "_tag": "Area",
+      "cell": [
+        7,
+        0
+      ],
+      "size": 3
+    },
+    {
+      "_tag": "Area",
+      "cell": [
+        0,
+        1
+      ],
+      "size": 2
+    },
+    {
+      "_tag": "Area",
+      "cell": [
+        4,
+        1
+      ],
+      "size": 3
+    },
+    {
+      "_tag": "Area",
+      "cell": [
+        6,
+        1
+      ],
+      "size": 3
+    },
+    {
+      "_tag": "Area",
+      "cell": [
+        8,
+        1
+      ],
+      "size": 3
+    },
+    {
+      "_tag": "Area",
+      "cell": [
+        3,
+        2
+      ],
+      "size": 3
+    },
+    {
+      "_tag": "Area",
+      "cell": [
+        5,
+        2
+      ],
+      "size": 2
+    },
+    {
+      "_tag": "Area",
+      "cell": [
+        7,
+        2
+      ],
+      "size": 3
+    },
+    {
+      "_tag": "Area",
+      "cell": [
+        0,
+        3
+      ],
+      "size": 3
+    },
+    {
+      "_tag": "Area",
+      "cell": [
+        2,
+        3
+      ],
+      "size": 3
+    },
+    {
+      "_tag": "Area",
+      "cell": [
+        4,
+        3
+      ],
+      "size": 4
+    },
+    {
+      "_tag": "Area",
+      "cell": [
+        8,
+        3
+      ],
+      "size": 2
+    },
+    {
+      "_tag": "Area",
+      "cell": [
+        1,
+        4
+      ],
+      "size": 3
+    },
+    {
+      "_tag": "Area",
+      "cell": [
+        3,
+        4
+      ],
+      "size": 4
+    },
+    {
+      "_tag": "Area",
+      "cell": [
+        4,
+        4
+      ],
+      "size": 4
+    },
+    {
+      "_tag": "Area",
+      "cell": [
+        5,
+        4
+      ],
+      "size": 3
+    },
+    {
+      "_tag": "Area",
+      "cell": [
+        7,
+        4
+      ],
+      "size": 3
+    }
+  ],
+  "givens": []
+}
