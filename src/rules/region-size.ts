@@ -1,18 +1,31 @@
 import { Schema } from "effect";
 
-import { Unknown } from "../engine/model.ts";
+import { type Constraint, Unknown } from "../engine/model.ts";
 import { definePlugin, positive } from "../engine/plugin.ts";
 export const regionSize = definePlugin(
     "RegionSize",
     "rules",
     Schema.Struct({ _tag: Schema.Literal("RegionSize"), size: positive }),
-    ({ size: target }) => ({
-        acceptsPlacement: (c) => c.cells.length === target,
-        validate: ({ regions }) => regions.every((region) => region.length === target),
+    ({ size }) => bounds(size, size),
+);
+
+export const regionRange = definePlugin(
+    "RegionRange",
+    "rules",
+    Schema.Struct({ _tag: Schema.Literal("RegionRange"), min: positive, max: positive }),
+    ({ min, max }) => bounds(min, max),
+);
+
+function bounds(min: number, max: number): Omit<Constraint, "name"> {
+    if (min > max) throw new Error("範圍下限不可大於上限");
+    const accepts = (n: number) => n >= min && n <= max;
+    return {
+        acceptsPlacement: (c) => accepts(c.cells.length),
+        validate: ({ regions }) => regions.every((region) => accepts(region.length)),
         propagate(ctx) {
             const p = ctx.board;
             const { roots, sizes } = ctx.regions;
-            if (sizes.some((n) => n > target)) return false;
+            if (sizes.some((n) => n > max)) return false;
             const exits = new Int32Array(roots.length);
             const last = new Int32Array(roots.length);
             for (const [i, { a, b }] of p.edges.entries()) {
@@ -20,7 +33,7 @@ export const regionSize = definePlugin(
                 const x = roots[a]!,
                     y = roots[b]!;
                 if (x === y) continue;
-                if (sizes[x]! + sizes[y]! > target) {
+                if (sizes[x]! + sizes[y]! > max) {
                     if (!ctx.separate(i)) return false;
                     continue;
                 }
@@ -30,18 +43,19 @@ export const regionSize = definePlugin(
             }
             // No final region can cross the perimeter of a possible component.
             const possible = ctx.possibleRegions();
-            if (possible.sizes.some((n) => n % target !== 0)) return false;
+            if (possible.sizes.some((n) => Math.ceil(n / max) > Math.floor(n / min))) return false;
             for (const [i, n] of sizes.entries()) {
-                if (n === 0 || n === target) continue;
+                if (n === 0 || n >= min) continue;
                 if (exits[i] === 0) return false;
                 if (exits[i] === 1 && !ctx.join(last[i]!)) return false;
             }
+            // A component smaller than two minimum regions must stay together.
             for (const [i, { a }] of p.edges.entries()) {
-                if (ctx.edge(i) === Unknown && possible.sizes[possible.roots[a]!] === target) {
+                if (ctx.edge(i) === Unknown && possible.sizes[possible.roots[a]!]! < 2 * min) {
                     if (!ctx.join(i)) return false;
                 }
             }
             return true;
         },
-    }),
-);
+    };
+}

@@ -214,6 +214,34 @@ export function Settings({ draft: d, update }: { draft: Draft; update: (d: Draft
                 )}
                 <div {...stylex.props(s.divider)} />
                 <div {...stylex.props(s.row, s.between)}>
+                    範圍
+                    <Toggle
+                        label="範圍"
+                        on={!!d.range}
+                        click={() => update({ ...d, range: d.range ? null : { min: 3, max: 5 } })}
+                    />
+                </div>
+                {d.range && (
+                    <div {...stylex.props(s.split)}>
+                        <Step
+                            label="最少格數"
+                            value={d.range.min}
+                            set={(min) =>
+                                update({ ...d, range: { min, max: Math.max(min, d.range!.max) } })
+                            }
+                        />
+                        <Step
+                            label="最多格數"
+                            value={d.range.max}
+                            set={(max) =>
+                                update({ ...d, range: { min: Math.min(max, d.range!.min), max } })
+                            }
+                        />
+                    </div>
+                )}
+                <div {...stylex.props(s.small)}>每區格數須在範圍內，含上下限</div>
+                <div {...stylex.props(s.divider)} />
+                <div {...stylex.props(s.row, s.between)}>
                     相異
                     <Toggle
                         label="相異"

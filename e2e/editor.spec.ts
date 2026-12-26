@@ -225,3 +225,24 @@ test("mixing toggle, import and solve with area clues", async ({ page }) => {
     await page.getByRole("button", { name: "求解" }).click();
     await expect(page.getByRole("status")).toContainText("唯一解");
 });
+
+test("edit inclusive range and solve the piece example", async ({ page }) => {
+    await page.goto("/");
+    const toggle = page.getByRole("switch", { name: "範圍", exact: true });
+    await toggle.click();
+    const min = page.getByLabel("最少格數", { exact: true });
+    const max = page.getByLabel("最多格數", { exact: true });
+    await expect(min).toHaveValue("3");
+    await expect(max).toHaveValue("5");
+    await min.fill("6");
+    await min.press("Enter");
+    await expect(max).toHaveValue("6");
+    await page.getByRole("button", { name: "新盤面" }).click();
+    await expect(toggle).not.toBeChecked();
+    await page.locator("input[type=file]").setInputFiles("fixtures/range.json");
+    await expect(toggle).toBeChecked();
+    await expect(min).toHaveValue("3");
+    await expect(max).toHaveValue("5");
+    await page.getByRole("button", { name: "求解" }).click();
+    await expect(page.getByRole("status")).toContainText("唯一解");
+});

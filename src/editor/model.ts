@@ -18,6 +18,7 @@ export interface Draft {
     mismatch: boolean;
     mixing: boolean;
     size: number | null;
+    range: { min: number; max: number } | null;
 }
 export const id = (x: number, y: number, down: boolean) => [x, y, Number(down)].join(",");
 export function position(key: string) {
@@ -82,6 +83,7 @@ export function toJSON(d: Draft) {
     });
     if (symbols.length) rules.push({ _tag: "RoseWindow", symbols });
     if (d.size !== null) rules.push({ _tag: "RegionSize", size: d.size });
+    if (d.range) rules.push({ _tag: "RegionRange" as const, min: d.range.min, max: d.range.max });
     if (d.mismatch) rules.push({ _tag: "Mismatch" as const });
     if (d.mixing) rules.push({ _tag: "Mixing" as const });
     if (d.pool) rules.push({ _tag: "ShapePool", shapes: d.shapes });
@@ -123,6 +125,7 @@ export function fromJSON(input: unknown): Draft {
     const roses: Draft["roses"] = {};
     for (const { cell, kind } of rules.find((r) => "symbols" in r)?.symbols ?? [])
         roses[cell.join(",")] = kind;
+    const range = rules.find((r) => r.min !== undefined && r.max !== undefined);
     const shapes = rules.find((r) => "shapes" in r)?.shapes ?? [];
     return {
         rows: board.mask ?? Array<string>(height).fill("#".repeat(width)),
@@ -136,6 +139,7 @@ export function fromJSON(input: unknown): Draft {
         mixing: rules.some((rule) => rule._tag === "Mixing"),
         pool: shapes.length > 0,
         size: rules.find((r) => "size" in r)?.size ?? null,
+        range: range ? { min: range.min!, max: range.max! } : null,
     };
 }
 export function addShape(shapes: string[][], rows: string[]) {

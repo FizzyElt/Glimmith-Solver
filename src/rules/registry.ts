@@ -3,7 +3,7 @@ import { mismatch } from "./mismatch.ts";
 import { mixing } from "./mixing.ts";
 import { palisade } from "./palisade.ts";
 import { piece } from "./piece.ts";
-import { regionSize } from "./region-size.ts";
+import { regionSize, regionRange } from "./region-size.ts";
 import { roseWindow } from "./rose-window.ts";
 import { twins, antiTwins } from "./shape-pair.ts";
 import { shapePool } from "./shape-pool.ts";
@@ -15,6 +15,7 @@ export const plugins = [
     mixing,
     piece,
     regionSize,
+    regionRange,
     shapePool,
     roseWindow,
     twins,
