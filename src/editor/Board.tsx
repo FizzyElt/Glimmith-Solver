@@ -78,12 +78,18 @@ export function RoseIcon({ kind, size = 21 }: { kind: RoseKind; size?: number })
 export function Board({
     draft,
     pattern,
+    areaValue,
+    selectedArea,
+    onSelectArea,
     tool,
     change,
     labels,
 }: {
     draft: Draft;
     pattern: Pattern;
+    areaValue: number;
+    selectedArea: string | null;
+    onSelectArea: (location: string | null) => void;
     tool: Tool;
     change: (d: Draft, start: boolean) => void;
     labels: number[] | undefined;
@@ -92,7 +98,6 @@ export function Board({
         w = rows[0]!.length,
         h = rows.length;
     const [editing, edit] = useState<string | null>(null);
-    const [areaCell, setAreaCell] = useState<string | null>(null);
     const [hover, setHover] = useState("");
     const drag = useRef<{ on: boolean; erase: boolean; seen: Set<string> } | null>(null);
     const cells = [],
@@ -147,23 +152,35 @@ export function Board({
         stroke.seen.add(key);
         if (symbol) {
             const location = [x, y].join(",");
-            if ((tool === "piece" || tool === "area") && !stroke.erase) {
+            if (tool === "piece" && !stroke.erase) {
                 if (start) {
                     drag.current = null;
-                    if (tool === "area") setAreaCell(location);
-                    else edit(location);
+                    edit(location);
                 }
                 return;
             }
+            if (tool === "area" && !stroke.erase) {
+                onSelectArea(location);
+                if (
+                    draft.areas[location] === areaValue &&
+                    !draft.roses[location] &&
+                    !draft.pieces[location] &&
+                    !draft.fences[location]
+                )
+                    return;
+            } else if (stroke.erase && selectedArea === location) {
+                onSelectArea(null);
+            }
             const areas = { ...draft.areas };
-            delete areas[location];
+            if (tool === "area" && !stroke.erase) areas[location] = areaValue;
+            else delete areas[location];
             const fences = { ...draft.fences };
             if (tool === "palisade" && !stroke.erase) fences[location] = pattern;
             else delete fences[location];
             const pieces = { ...draft.pieces };
             delete pieces[location];
             const roses = { ...draft.roses };
-            if (stroke.erase || tool === "palisade") delete roses[location];
+            if (stroke.erase || tool === "palisade" || tool === "area") delete roses[location];
             else if (rose) roses[location] = tool;
             change({ ...draft, roses, pieces, fences, areas }, first);
         } else if (cell) change(resize(draft, w, h, { x, y, on: stroke.on }), first);
@@ -267,7 +284,8 @@ export function Board({
                 on = active(x, y),
                 label = labels?.[i],
                 lit = !labels && hover === x + ":" + y;
-            const area = draft.areas[[x, y].join(",")];
+            const location = [x, y].join(",");
+            const area = draft.areas[location];
             if (area)
                 symbols.push(
                     <text
@@ -286,6 +304,43 @@ export function Board({
                     >
                         {area}
                     </text>,
+                );
+            if (lit && on && tool === "area" && area !== areaValue)
+                symbols.push(
+                    <text
+                        key={"preview-area" + i}
+                        x={x * 80 + 40}
+                        y={y * 80 + 40}
+                        fontSize={Math.min(36, 90 / String(areaValue).length)}
+                        fontWeight="700"
+                        textAnchor="middle"
+                        dominantBaseline="central"
+                        paintOrder="stroke"
+                        stroke="#171826"
+                        strokeWidth="5"
+                        strokeLinejoin="round"
+                        fill="#fff9e8"
+                        opacity={0.45}
+                        pointerEvents="none"
+                        aria-hidden="true"
+                    >
+                        {areaValue}
+                    </text>,
+                );
+            if (!labels && on && tool === "area" && selectedArea === location)
+                symbols.push(
+                    <rect
+                        key={"selected-area" + i}
+                        x={x * 80 + 4}
+                        y={y * 80 + 4}
+                        width={72}
+                        height={72}
+                        rx={8}
+                        fill="none"
+                        stroke="#c1aaff"
+                        strokeWidth={3}
+                        pointerEvents="none"
+                    />,
                 );
             const fence = draft.fences[[x, y].join(",")];
             if (fence)
@@ -420,30 +475,6 @@ export function Board({
                 {edges}
                 {symbols}
             </svg>
-            {areaCell && (
-                <AreaDialog
-                    initial={draft.areas[areaCell]}
-                    close={() => setAreaCell(null)}
-                    save={(size) => {
-                        const roses = { ...draft.roses },
-                            pieces = { ...draft.pieces },
-                            fences = { ...draft.fences };
-                        delete roses[areaCell];
-                        delete pieces[areaCell];
-                        delete fences[areaCell];
-                        change(
-                            {
-                                ...draft,
-                                roses,
-                                pieces,
-                                fences,
-                                areas: { ...draft.areas, [areaCell]: size },
-                            },
-                            true,
-                        );
-                    }}
-                />
-            )}
             {editing && (
                 <ShapeDialog
                     initial={draft.pieces[editing] ?? []}
@@ -470,64 +501,5 @@ export function Board({
                 />
             )}
         </>
-    );
-}
-
-function AreaDialog({
-    initial,
-    close,
-    save,
-}: {
-    initial: number | undefined;
-    close: () => void;
-    save: (size: number) => void;
-}) {
-    return (
-        <dialog
-            aria-label="面積線索"
-            {...stylex.props(s.modal)}
-            ref={(el) => {
-                if (el && !el.open) {
-                    el.showModal();
-                    el.querySelector("input")?.select();
-                }
-            }}
-            onCancel={close}
-        >
-            <form
-                onSubmit={(e) => {
-                    e.preventDefault();
-                    save(Number(new FormData(e.currentTarget).get("area")));
-                    close();
-                }}
-            >
-                <label>
-                    所在區域的面積
-                    <div {...stylex.props(s.step, s.space)}>
-                        <input
-                            type="number"
-                            name="area"
-                            aria-label="面積格數"
-                            min={1}
-                            max={4096}
-                            step={1}
-                            required
-                            defaultValue={initial}
-                            inputMode="numeric"
-                            placeholder="輸入格數"
-                            {...stylex.props(s.number, s.areaInput)}
-                        />
-                    </div>
-                </label>
-                <div {...stylex.props(s.row, s.between)}>
-                    <button type="button" {...stylex.props(s.button)} onClick={close}>
-                        取消
-                    </button>
-                    <button type="submit" {...stylex.props(s.button, s.primary)}>
-                        儲存面積
-                    </button>
-                </div>
-            </form>
-        </dialog>
     );
 }

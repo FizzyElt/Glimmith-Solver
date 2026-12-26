@@ -4,10 +4,13 @@ import { test } from "node:test";
 
 import {
     addShape,
+    appendAreaDigit,
     canCycleTool,
     cycleToolVariant,
     fromJSON,
+    moveActiveCell,
     resize,
+    stepAreaValue,
     toJSON,
 } from "../src/editor/model.ts";
 import { decodePuzzle } from "../src/puzzle.ts";
@@ -80,4 +83,22 @@ test("tool variant cycling wraps across boundary symbols, rose windows and palis
         tool: "palisade",
         pattern: "none",
     });
+});
+
+test("area brush helpers clamp values, compose multi-digit input and skip holes", () => {
+    assert.equal(stepAreaValue(1, 30, -1), 1);
+    assert.equal(stepAreaValue(3, 30, 1), 4);
+    assert.equal(stepAreaValue(30, 30, 1), 30);
+
+    assert.equal(appendAreaDigit("", "0"), null);
+    assert.deepEqual(appendAreaDigit("", "1"), { digits: "1", value: 1 });
+    assert.deepEqual(appendAreaDigit("1", "8"), { digits: "18", value: 18 });
+    assert.deepEqual(appendAreaDigit("1", "0"), { digits: "10", value: 10 });
+    assert.deepEqual(appendAreaDigit("500", "7"), { digits: "7", value: 7 });
+    assert.equal(appendAreaDigit("500", "0"), null);
+
+    const rows = ["#.#", "###"];
+    assert.equal(moveActiveCell(rows, "0,0", 1, 0), "2,0");
+    assert.equal(moveActiveCell(rows, "2,0", 1, 0), null);
+    assert.equal(moveActiveCell(rows, "0,0", 0, 1), "0,1");
 });

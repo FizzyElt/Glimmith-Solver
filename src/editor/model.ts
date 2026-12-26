@@ -44,6 +44,46 @@ export function cycleToolVariant(
     }
     return null;
 }
+
+export function stepAreaValue(current: number, max: number, delta: 1 | -1): number {
+    return Math.min(Math.max(1, max), Math.max(1, current + delta));
+}
+
+export function appendAreaDigit(
+    prevDigits: string,
+    digit: string,
+    max = 4096,
+): { digits: string; value: number } | null {
+    if (!/^[0-9]$/.test(digit)) return null;
+    if (!prevDigits) {
+        if (digit === "0") return null;
+        return { digits: digit, value: Number(digit) };
+    }
+    const combined = prevDigits + digit;
+    const value = Number(combined);
+    if (value >= 1 && value <= max) return { digits: combined, value };
+    if (digit === "0") return null;
+    return { digits: digit, value: Number(digit) };
+}
+
+export function moveActiveCell(
+    rows: string[],
+    location: string,
+    dx: number,
+    dy: number,
+): string | null {
+    const [startX, startY] = location.split(",").map(Number) as [number, number];
+    const h = rows.length,
+        w = rows[0]?.length ?? 0;
+    let x = startX + dx,
+        y = startY + dy;
+    while (x >= 0 && y >= 0 && x < w && y < h) {
+        if (rows[y]?.[x] === "#") return `${x},${y}`;
+        x += dx;
+        y += dy;
+    }
+    return null;
+}
 export interface Draft {
     areas: Record<string, number>;
     fences: Record<string, Pattern>;

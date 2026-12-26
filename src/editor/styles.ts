@@ -169,6 +169,7 @@ export const s = stylex.create({
         marginTop: 6,
     },
     areaInput: { height: 48, fontSize: 20 },
+    areaPicker: { marginTop: 5 },
     number: {
         color: "#f1f0fa",
         fontSize: 15,

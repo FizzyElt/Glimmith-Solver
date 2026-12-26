@@ -184,28 +184,36 @@ test("place, edit, solve and erase an area number", async ({ page }) => {
     await page.goto("/");
     const click = (name: string) => page.getByRole("button", { name, exact: true }).click();
     const board = page.getByLabel("盤面", { exact: true });
-    const cell = async () => {
-        const { x, y } = await board.evaluate((el) => {
-            const p = new DOMPoint(40, 40).matrixTransform((el as SVGSVGElement).getScreenCTM()!);
-            return { x: p.x, y: p.y };
-        });
-        await page.mouse.click(x, y);
+    const cell = async (x = 0, y = 0) => {
+        const p = await board.evaluate(
+            (el, [cx, cy]: [number, number]) => {
+                const pt = new DOMPoint(40 + cx * 80, 40 + cy * 80).matrixTransform(
+                    (el as SVGSVGElement).getScreenCTM()!,
+                );
+                return { x: pt.x, y: pt.y };
+            },
+            [x, y] as [number, number],
+        );
+        await page.mouse.click(p.x, p.y);
     };
     await click("新盤面");
     await click("面積");
-    await cell();
-    const input = page.getByLabel("面積格數");
-    await input.fill("18");
-    await input.press("Enter");
+    await cell(0, 0);
+    await expect(board.getByText("3", { exact: true })).toBeVisible();
+    await page.keyboard.type("18");
     await expect(board.getByText("18", { exact: true })).toBeVisible();
-    await cell();
-    await expect(input).toHaveValue("18");
-    await input.fill("30");
-    await click("儲存面積");
+    await expect(page.getByLabel("面積格數")).toHaveValue("18");
+    await cell(1, 0);
+    await expect(board.getByText("18", { exact: true })).toHaveCount(2);
+    await page.keyboard.press("Backspace");
+    await expect(board.getByText("18", { exact: true })).toHaveCount(1);
+    await cell(0, 0);
+    await page.keyboard.type("30");
+    await expect(board.getByText("30", { exact: true })).toBeVisible();
     await click("求解");
     await expect(page.getByRole("status")).toContainText("唯一解");
     await click("橡皮擦");
-    await cell();
+    await cell(0, 0);
     await expect(board.getByText("30", { exact: true })).toHaveCount(0);
     await page.locator("input[type=file]").setInputFiles("fixtures/area.json");
     await expect(board.getByText("18", { exact: true })).toHaveCount(5);

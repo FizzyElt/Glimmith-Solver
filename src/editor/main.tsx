@@ -16,6 +16,7 @@ import {
     RotateCcw,
     FilePlus2,
     Minus,
+    Plus,
     Trash2,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -29,7 +30,15 @@ import type { Draft, Tool } from "./model.ts";
 import mixed from "../../fixtures/mixed.json" with { type: "json" };
 import { kinds } from "../rules/rose-window.ts";
 import { Board, RoseIcon, SymbolIcon } from "./Board.tsx";
-import { canCycleTool, cycleToolVariant, fromJSON, toJSON } from "./model.ts";
+import {
+    appendAreaDigit,
+    canCycleTool,
+    cycleToolVariant,
+    fromJSON,
+    moveActiveCell,
+    stepAreaValue,
+    toJSON,
+} from "./model.ts";
 import { FencePicker, FenceIcon, names } from "./Palisade.tsx";
 import { roseLabels } from "./roses.ts";
 import { Settings } from "./Settings.tsx";
@@ -52,14 +61,68 @@ const tools = [
             ] as const,
     ),
     ["palisade", "圍欄", <FenceIcon pattern="corner" />, "選擇圍欄形狀，再點擊或拖曳格子"],
-    ["area", "面積", <Hash size={19} />, "點選格子，輸入所在區域的格數"],
+    ["area", "面積", <Hash size={19} />, "點擊格子放置面積，可直接按數字鍵改寫"],
     ["piece", "拼塊", <Puzzle size={19} />, "點選格子，繪製或修改所在區域的形狀"],
     ["erase", "橡皮擦", <Eraser size={19} />, "點擊格心或邊界清除標記"],
 ] as const;
 
+function AreaPicker({
+    value,
+    max,
+    change,
+}: {
+    value: number;
+    max: number;
+    change: (v: number) => void;
+}) {
+    const [text, edit] = useState<string | null>(null);
+    return (
+        <div {...stylex.props(s.step, s.areaPicker)} role="group" aria-label="面積數值">
+            <button
+                {...stylex.props(s.button, s.icon)}
+                disabled={value <= 1}
+                aria-label="減少面積數值"
+                onClick={() => change(stepAreaValue(value, max, -1))}
+            >
+                <Minus size={15} />
+            </button>
+            <input
+                {...stylex.props(s.number)}
+                inputMode="numeric"
+                aria-label="面積格數"
+                value={text ?? value}
+                onChange={(e) => {
+                    const next = e.target.value;
+                    edit(next);
+                    if (next && Number.isSafeInteger(+next) && +next >= 1 && +next <= 4096)
+                        change(+next);
+                }}
+                onKeyDown={(e) => {
+                    if (e.key === "Enter") e.currentTarget.blur();
+                }}
+                onBlur={() => {
+                    if (text !== null && Number.isSafeInteger(+text) && +text >= 1 && +text <= 4096)
+                        change(+text);
+                    edit(null);
+                }}
+            />
+            <button
+                {...stylex.props(s.button, s.icon)}
+                disabled={value >= max}
+                aria-label="增加面積數值"
+                onClick={() => change(stepAreaValue(value, max, 1))}
+            >
+                <Plus size={15} />
+            </button>
+        </div>
+    );
+}
+
 function App() {
     const [d, set] = useState(() => fromJSON(mixed));
     const [pattern, setPattern] = useState<Pattern>("corner");
+    const [areaValue, setAreaValue] = useState(3);
+    const [selectedArea, setSelectedArea] = useState<string | null>(null);
     const [tool, select] = useState<Tool>("cell");
     const [error, notify] = useState("");
     const [answer, show] = useState<ReturnType<typeof solve> | null>(null);
@@ -67,12 +130,30 @@ function App() {
     const worker = useRef<Worker | null>(null),
         file = useRef<HTMLInputElement>(null),
         stage = useRef<HTMLDivElement>(null),
-        wheel = useRef({ sum: 0, time: 0 });
+        wheel = useRef({ sum: 0, time: 0 }),
+        areaTyping = useRef({ digits: "", time: 0 });
     const past = useRef<Draft[]>([]),
         future = useRef<Draft[]>([]);
+    const maxArea = Math.max(1, d.rows.join("").replaceAll(".", "").length);
+    const selectAreaCell = (location: string | null) => {
+        areaTyping.current = { digits: "", time: 0 };
+        setSelectedArea(location);
+    };
+    const activeAreaCell =
+        tool === "area" &&
+        selectedArea &&
+        (() => {
+            const [x, y] = selectedArea.split(",").map(Number) as [number, number];
+            return d.rows[y]?.[x] === "#" ? selectedArea : null;
+        })();
     useEffect(() => {
-        if (busy || answer || !canCycleTool(tool)) return;
+        if (busy || answer || (!canCycleTool(tool) && tool !== "area")) return;
         const step = (delta: 1 | -1) => {
+            if (tool === "area") {
+                areaTyping.current = { digits: "", time: 0 };
+                setAreaValue((v) => stepAreaValue(v, maxArea, delta));
+                return;
+            }
             const next = cycleToolVariant(tool, pattern, delta);
             if (!next) return;
             if (next.tool !== tool) select(next.tool);
@@ -93,7 +174,7 @@ function App() {
             if (Math.abs(wheel.current.sum) < 40) return;
             const dir = wheel.current.sum > 0 ? 1 : -1;
             wheel.current.sum = 0;
-            step(dir);
+            step(tool === "area" ? (dir > 0 ? -1 : 1) : dir);
         };
         const onKeyDown = (e: KeyboardEvent) => {
             if (e.altKey || e.ctrlKey || e.metaKey || document.querySelector("dialog[open]"))
@@ -110,6 +191,79 @@ function App() {
             if (e.key === "[" || e.key === "]") {
                 e.preventDefault();
                 step(e.key === "]" ? 1 : -1);
+                return;
+            }
+            if (tool !== "area") return;
+            if (/^[0-9]$/.test(e.key)) {
+                e.preventDefault();
+                const now = performance.now();
+                const continuing =
+                    areaTyping.current.digits.length > 0 && now - areaTyping.current.time <= 700;
+                const next = appendAreaDigit(continuing ? areaTyping.current.digits : "", e.key);
+                if (!next) return;
+                areaTyping.current = { digits: next.digits, time: now };
+                setAreaValue(next.value);
+                if (activeAreaCell) {
+                    const roses = { ...d.roses },
+                        pieces = { ...d.pieces },
+                        fences = { ...d.fences };
+                    delete roses[activeAreaCell];
+                    delete pieces[activeAreaCell];
+                    delete fences[activeAreaCell];
+                    update(
+                        {
+                            ...d,
+                            roses,
+                            pieces,
+                            fences,
+                            areas: { ...d.areas, [activeAreaCell]: next.value },
+                        },
+                        !continuing,
+                    );
+                }
+                return;
+            }
+            if ((e.key === "Backspace" || e.key === "Delete") && activeAreaCell) {
+                if (d.areas[activeAreaCell] === undefined) return;
+                e.preventDefault();
+                const now = performance.now();
+                if (
+                    e.key === "Backspace" &&
+                    areaTyping.current.digits.length > 1 &&
+                    now - areaTyping.current.time <= 1500
+                ) {
+                    const trimmed = areaTyping.current.digits.slice(0, -1);
+                    const value = Number(trimmed);
+                    areaTyping.current = { digits: trimmed, time: now };
+                    setAreaValue(value);
+                    update({ ...d, areas: { ...d.areas, [activeAreaCell]: value } }, false);
+                    return;
+                }
+                areaTyping.current = { digits: "", time: 0 };
+                const areas = { ...d.areas };
+                delete areas[activeAreaCell];
+                update({ ...d, areas }, true);
+                return;
+            }
+            if (e.key === "Escape" && activeAreaCell) {
+                e.preventDefault();
+                selectAreaCell(null);
+                return;
+            }
+            if (activeAreaCell) {
+                const move = (
+                    {
+                        ArrowUp: [0, -1],
+                        ArrowDown: [0, 1],
+                        ArrowLeft: [-1, 0],
+                        ArrowRight: [1, 0],
+                    } as const
+                )[e.key];
+                if (move) {
+                    e.preventDefault();
+                    const next = moveActiveCell(d.rows, activeAreaCell, move[0], move[1]);
+                    if (next) selectAreaCell(next);
+                }
             }
         };
         const el = stage.current;
@@ -119,7 +273,7 @@ function App() {
             el?.removeEventListener("wheel", onWheel);
             window.removeEventListener("keydown", onKeyDown);
         };
-    }, [answer, busy, pattern, tool]);
+    }, [activeAreaCell, answer, busy, d, maxArea, pattern, tool]);
     function reset() {
         worker.current?.terminate();
         worker.current = null;
@@ -264,6 +418,7 @@ function App() {
                                 aria-pressed={tool === value}
                                 onClick={() => {
                                     reset();
+                                    if (value !== "area") selectAreaCell(null);
                                     select(value);
                                 }}
                             >
@@ -272,6 +427,16 @@ function App() {
                             </button>
                             {value === "palisade" && tool === "palisade" && (
                                 <FencePicker pattern={pattern} select={setPattern} />
+                            )}
+                            {value === "area" && tool === "area" && (
+                                <AreaPicker
+                                    value={areaValue}
+                                    max={maxArea}
+                                    change={(v) => {
+                                        areaTyping.current = { digits: "", time: 0 };
+                                        setAreaValue(v);
+                                    }}
+                                />
                             )}
                             {(i === 2 || i === 4 || i === tools.length - 5) && (
                                 <div {...stylex.props(s.divider, s.desktop, s.full)} />
@@ -359,6 +524,9 @@ function App() {
                     <div ref={stage} {...stylex.props(s.stage)}>
                         <Board
                             pattern={pattern}
+                            areaValue={areaValue}
+                            selectedArea={activeAreaCell || null}
+                            onSelectArea={selectAreaCell}
                             draft={d}
                             tool={tool}
                             change={update}
@@ -387,12 +555,16 @@ function App() {
                                     <MousePointer2 size={15} />
                                     {tool === "palisade"
                                         ? names[pattern] + " · 點擊格子放置，方向可旋轉"
-                                        : tools.find((t) => t[0] === tool)?.[3]}
-                                    {canCycleTool(tool)
-                                        ? tool === "palisade"
-                                            ? " · 滾輪 / [ ] 切換形狀"
-                                            : " · 滾輪 / [ ] 切換符號"
-                                        : ""}{" "}
+                                        : tool === "area"
+                                          ? `面積 ${areaValue} · 點擊放置，直接按數字鍵改寫`
+                                          : tools.find((t) => t[0] === tool)?.[3]}
+                                    {tool === "area"
+                                        ? " · 滾輪 / [ ] 調整"
+                                        : canCycleTool(tool)
+                                          ? tool === "palisade"
+                                              ? " · 滾輪 / [ ] 切換形狀"
+                                              : " · 滾輪 / [ ] 切換符號"
+                                          : ""}{" "}
                                     · 右鍵清除標記
                                 </>
                             ))}
