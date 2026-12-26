@@ -4,6 +4,7 @@ import type { SolverContext } from "../engine/context.ts";
 
 import { Separated, Unknown } from "../engine/model.ts";
 import { type Compiler, definePlugin, positive, edgeFields } from "../engine/plugin.ts";
+import { areaOptions } from "./area-options.ts";
 
 // Compile all numbered cells on one board into a shared constraint.
 const groups = new WeakMap<Compiler, Map<number, number>>();
@@ -28,7 +29,9 @@ export const area = definePlugin(
         const numbers = new Map([[cell, size]]);
         groups.set(compiler, numbers);
         const count = board.active.filter(Boolean).length;
+        const local = areaOptions(board, numbers);
         return {
+            suggest: local.suggest,
             acceptsPlacement: ({ cells }) =>
                 cells.every((i) => !numbers.has(i) || numbers.get(i) === cells.length),
             validate: ({ labels, regions }) => {
@@ -80,7 +83,7 @@ export const area = definePlugin(
                         if (filled.has(root) && root === possible.roots[b] && !ctx.join(i))
                             return false;
                     }
-                return true;
+                return local.propagate(ctx);
             },
         };
     },

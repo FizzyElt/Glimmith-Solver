@@ -1,9 +1,21 @@
 import { Schema } from "effect";
 
+import type { Board } from "../engine/model.ts";
 import type { Placement } from "../shapes.ts";
 
 import { Separated } from "../engine/model.ts";
 import { definePlugin, edgeFields } from "../engine/plugin.ts";
+
+type Pair = { a: number; b: number; same: boolean };
+const pairs = new WeakMap<Board, Pair[]>();
+function registerPair(board: Board, pair: Pair) {
+    if (!pairs.has(board)) pairs.set(board, []);
+    pairs.get(board)!.push(pair);
+}
+
+export function shapePairs(board: Board): readonly Pair[] {
+    return pairs.get(board) ?? [];
+}
 
 function shapePair(name: string, requireSame: boolean) {
     return definePlugin(
@@ -15,6 +27,7 @@ function shapePair(name: string, requireSame: boolean) {
             if (!compiler.claim("shape-pair:" + index, name)) return;
             compiler.setEdge(index, Separated);
             const { a, b } = compiler.board.edges[index]!;
+            registerPair(compiler.board, { a, b, same: requireSame });
             return {
                 validate: ({ labels, shapeOf }) =>
                     labels[a] !== labels[b] && (shapeOf(a) === shapeOf(b)) === requireSame,

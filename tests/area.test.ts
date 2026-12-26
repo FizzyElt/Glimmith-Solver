@@ -3,8 +3,11 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
 import { fromJSON, resize } from "../src/editor/model.ts";
+import { Joined, Separated, Unknown } from "../src/engine/model.ts";
+import { propagate } from "../src/propagate.ts";
 import { decodePuzzle } from "../src/puzzle.ts";
 import { solutions, solve } from "../src/solver.ts";
+import { validate } from "../src/validate.ts";
 
 const base = { version: 1, board: { width: 3, height: 2 }, rules: [], clues: [], givens: [] };
 const area = (i: number, size: number) => ({
@@ -86,5 +89,42 @@ test("holes, shape pool and global size interact with area clues", () => {
         [area(0, 1), { _tag: "Piece", cell: [0, 0], shape: ["#"] }],
     ]) {
         assert.throws(() => decodePuzzle({ ...d, clues }));
+    }
+});
+
+test("area and shape pairs without a pool match exhaustive 3x2 partitions", () => {
+    const all = [...solutions(decodePuzzle(base))];
+    for (const tag of ["Twins", "AntiTwins"]) {
+        const pair = { _tag: tag, cell: [1, 0], direction: "Down" };
+        for (let i = 0; i < 6; i++)
+            for (let n = 1; n <= 6; n++) {
+                for (const extra of [
+                    [],
+                    [area((i + 1) % 6, 2)],
+                    [{ _tag: "Twins", cell: [0, 0], direction: "Right" }],
+                ]) {
+                    const p = decodePuzzle({ ...base, clues: [pair, area(i, n), ...extra] });
+                    const expected = all.filter((labels) =>
+                        validate(
+                            p,
+                            Uint8Array.from(p.edges, ({ a, b }) =>
+                                labels[a] === labels[b] ? Joined : Separated,
+                            ),
+                        ),
+                    );
+                    assert.deepEqual([...solutions(p)].sort(), expected.sort());
+                }
+            }
+    }
+});
+
+test("12x12 area and shape pairs have one solution without a shape pool", () => {
+    const input = JSON.parse(readFileSync("fixtures/area-twins.json", "utf8"));
+    for (const clues of [input.clues, [...input.clues].reverse()]) {
+        const puzzle = decodePuzzle({ ...input, clues });
+        const state = puzzle.initial.slice();
+        assert.ok(propagate(puzzle, state));
+        assert.ok(state.filter((x) => x === Unknown).length < 100);
+        assert.equal(solve(puzzle).status, "unique");
     }
 });
