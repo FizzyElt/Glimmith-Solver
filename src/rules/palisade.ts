@@ -2,7 +2,7 @@ import { Schema } from "effect";
 
 import type { BranchContext, EdgeAssignment } from "../engine/branches.ts";
 
-import { Joined, Separated, Unknown } from "../engine/model.ts";
+import { type Board, Joined, Separated, Unknown } from "../engine/model.ts";
 import { definePlugin, edgeFields } from "../engine/plugin.ts";
 
 // Bits run clockwise from the top edge. A set bit means a border.
@@ -16,6 +16,14 @@ export const patterns = {
 } as const;
 export type Pattern = keyof typeof patterns;
 export const patternNames = Object.keys(patterns) as Pattern[];
+
+// With only two regions, neighbors behind two borders must be on the same side.
+// Keep only relations shared by every allowed rotation.
+type Relation = { a: number; b: number; same: boolean };
+const relations = new WeakMap<Board, Relation[]>();
+export function fenceRelations(board: Board): readonly Relation[] {
+    return relations.get(board) ?? [];
+}
 
 export const palisade = definePlugin(
     "Palisade",
@@ -39,6 +47,19 @@ export const palisade = definePlugin(
         }
         const mask = patterns[pattern];
         const rotations = new Set([0, 1, 2, 3].map((n) => ((mask << n) | (mask >> (4 - n))) & 15));
+        const neighbors = sides.map((i) => {
+            const edge = board.edges[i];
+            return edge ? (edge.a === cell ? edge.b : edge.a) : -1;
+        });
+        const links = relations.get(board) ?? [];
+        for (const [i, a] of neighbors.entries())
+            for (const [j, b] of neighbors.entries()) {
+                if (a < 0 || b < 0 || i >= j) continue;
+                const same = (rotation: number) => ((rotation >> i) & 1) === ((rotation >> j) & 1);
+                if ([...rotations].every((r) => same(r) === same(mask)))
+                    links.push({ a, b, same: same(mask) });
+            }
+        relations.set(board, links);
         const matches = (border: (edge: number) => boolean) => {
             let actual = 0;
             for (const [side, i] of sides.entries()) if (i < 0 || border(i)) actual |= 1 << side;

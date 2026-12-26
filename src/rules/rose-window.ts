@@ -15,7 +15,8 @@ export const roseWindow = definePlugin(
             Schema.Struct({ cell: edgeFields.cell, kind: Schema.Literals(kinds) }),
         ),
     }),
-    ({ symbols }, { board, claimSymbol }) => {
+    ({ symbols }, compiler) => {
+        const { board, claimSymbol } = compiler;
         if (!symbols.length) throw new Error("RoseWindow requires symbols");
         const bits = new Uint8Array(board.active.length);
         let required = 0;
@@ -30,6 +31,6 @@ export const roseWindow = definePlugin(
             bits[cell] = 1 << kinds.indexOf(kind);
             required |= bits[cell]!;
         }
-        return symbolSets(bits, required);
+        return symbolSets(bits, required, compiler);
     },
 );

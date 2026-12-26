@@ -92,3 +92,62 @@ test("six disconnected windows share a single mismatch rule", () => {
             .map((n) => parseInt(n, 16)),
     });
 });
+
+test("two red windows with 22 fences yield one partition", () => {
+    const input = JSON.parse(readFileSync("fixtures/rose-palisade.json", "utf8"));
+    const rows = [
+        "1111111122",
+        "1121221112",
+        "1221211212",
+        "1122212222",
+        "1221112111",
+        "1121212221",
+        "1222211121",
+        "1211211221",
+        "1212222221",
+        "1111111111",
+    ];
+    assert.deepEqual(solve(decodePuzzle(input)), {
+        status: "unique",
+        labels: Array.from(rows.join(""), Number),
+    });
+});
+
+test("two-region inference matches exhaustive colorings with fences, holes and multiple kinds", () => {
+    for (const mask of [
+        ["###", "###", "###"],
+        ["###", "#.#", "###"],
+    ]) {
+        for (const extra of [false, true]) {
+            const symbols = [
+                { kind: "red", cell: [0, 0] },
+                { kind: "red", cell: [2, 2] },
+            ];
+            if (extra) symbols.push({ kind: "blue", cell: [2, 0] }, { kind: "blue", cell: [0, 2] });
+            for (const i of [1, 3, 4, 6]) {
+                if ((extra && i === 6) || (i === 4 && mask[1] === "#.#")) continue;
+                for (const pattern of patternNames) {
+                    const p = decodePuzzle({
+                        ...base,
+                        board: { ...base.board, mask },
+                        rules: [{ _tag: "RoseWindow", symbols }],
+                        clues: [clue(i, pattern)],
+                    });
+                    const expected = new Set<string>();
+                    for (let bits = 0; bits < 256; bits++) {
+                        const state = Uint8Array.from(p.edges, ({ a, b }) =>
+                            ((bits >> a) ^ (bits >> b)) & 1 ? Separated : Joined,
+                        );
+                        const labels = validate(p, state);
+                        if (labels) expected.add(labels.join());
+                    }
+                    assert.deepEqual(
+                        Array.from(solutions(p), (l) => l.join()).sort(),
+                        [...expected].sort(),
+                        JSON.stringify([mask, extra, i, pattern]),
+                    );
+                }
+            }
+        }
+    }
+});

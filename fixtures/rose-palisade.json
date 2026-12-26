@@ -1,0 +1,219 @@
+{
+  "version": 1,
+  "board": {
+    "width": 10,
+    "height": 10,
+    "mask": [
+      "##########",
+      "##########",
+      "##########",
+      "##########",
+      "##########",
+      "##########",
+      "##########",
+      "##########",
+      "##########",
+      "##########"
+    ]
+  },
+  "rules": [
+    {
+      "_tag": "RoseWindow",
+      "symbols": [
+        {
+          "cell": [
+            2,
+            3
+          ],
+          "kind": "red"
+        },
+        {
+          "cell": [
+            6,
+            7
+          ],
+          "kind": "red"
+        }
+      ]
+    }
+  ],
+  "clues": [
+    {
+      "_tag": "Palisade",
+      "cell": [
+        1,
+        8
+      ],
+      "pattern": "triple"
+    },
+    {
+      "_tag": "Palisade",
+      "cell": [
+        3,
+        8
+      ],
+      "pattern": "triple"
+    },
+    {
+      "_tag": "Palisade",
+      "cell": [
+        4,
+        7
+      ],
+      "pattern": "opposite"
+    },
+    {
+      "_tag": "Palisade",
+      "cell": [
+        5,
+        6
+      ],
+      "pattern": "single"
+    },
+    {
+      "_tag": "Palisade",
+      "cell": [
+        4,
+        5
+      ],
+      "pattern": "triple"
+    },
+    {
+      "_tag": "Palisade",
+      "cell": [
+        1,
+        2
+      ],
+      "pattern": "triple"
+    },
+    {
+      "_tag": "Palisade",
+      "cell": [
+        3,
+        2
+      ],
+      "pattern": "triple"
+    },
+    {
+      "_tag": "Palisade",
+      "cell": [
+        1,
+        4
+      ],
+      "pattern": "triple"
+    },
+    {
+      "_tag": "Palisade",
+      "cell": [
+        2,
+        5
+      ],
+      "pattern": "opposite"
+    },
+    {
+      "_tag": "Palisade",
+      "cell": [
+        3,
+        4
+      ],
+      "pattern": "corner"
+    },
+    {
+      "_tag": "Palisade",
+      "cell": [
+        2,
+        1
+      ],
+      "pattern": "triple"
+    },
+    {
+      "_tag": "Palisade",
+      "cell": [
+        4,
+        1
+      ],
+      "pattern": "corner"
+    },
+    {
+      "_tag": "Palisade",
+      "cell": [
+        7,
+        0
+      ],
+      "pattern": "corner"
+    },
+    {
+      "_tag": "Palisade",
+      "cell": [
+        7,
+        2
+      ],
+      "pattern": "triple"
+    },
+    {
+      "_tag": "Palisade",
+      "cell": [
+        8,
+        3
+      ],
+      "pattern": "opposite"
+    },
+    {
+      "_tag": "Palisade",
+      "cell": [
+        6,
+        3
+      ],
+      "pattern": "corner"
+    },
+    {
+      "_tag": "Palisade",
+      "cell": [
+        7,
+        4
+      ],
+      "pattern": "triple"
+    },
+    {
+      "_tag": "Palisade",
+      "cell": [
+        5,
+        4
+      ],
+      "pattern": "single"
+    },
+    {
+      "_tag": "Palisade",
+      "cell": [
+        6,
+        5
+      ],
+      "pattern": "corner"
+    },
+    {
+      "_tag": "Palisade",
+      "cell": [
+        8,
+        5
+      ],
+      "pattern": "corner"
+    },
+    {
+      "_tag": "Palisade",
+      "cell": [
+        7,
+        6
+      ],
+      "pattern": "triple"
+    },
+    {
+      "_tag": "Palisade",
+      "cell": [
+        7,
+        8
+      ],
+      "pattern": "single"
+    }
+  ],
+  "givens": []
+}

@@ -1,8 +1,27 @@
+import type { Compiler } from "../engine/plugin.ts";
+
 import { type Constraint, Unknown } from "../engine/model.ts";
+import { twoRegions } from "./two-regions.ts";
 
 // Each marked cell contributes one bit. Each region needs every required bit exactly once.
 // Read bits at solve time because cell clues compile after global rules.
-export function symbolSets(bits: Readonly<Uint8Array>, required: number): Omit<Constraint, "name"> {
+export function symbolSets(
+    bits: Readonly<Uint8Array>,
+    required: number,
+    compiler: Compiler,
+): Omit<Constraint, "name"> {
+    // Symbols are registered during compilation, so derive anchors lazily.
+    function anchorPairs() {
+        const byKind = new Map<number, number[]>();
+        for (const [cell, bit] of bits.entries())
+            if (bit) {
+                if (!byKind.has(bit)) byKind.set(bit, []);
+                byKind.get(bit)!.push(cell);
+            }
+        const pairs = [...byKind.values()];
+        return pairs.length && pairs.every((pair) => pair.length === 2) ? pairs : [];
+    }
+    let pairs: number[][] | undefined;
     function complete(cells: readonly number[]) {
         let found = 0;
         for (const cell of cells) {
@@ -65,7 +84,8 @@ export function symbolSets(bits: Readonly<Uint8Array>, required: number): Omit<C
                 )
                     return false;
             }
-            return true;
+            pairs ??= anchorPairs();
+            return !pairs.length || twoRegions(ctx, compiler, pairs);
         },
     };
 }
