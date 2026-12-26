@@ -6,6 +6,7 @@ import type { Compiler, Plugin } from "./engine/plugin.ts";
 import { Joined, Separated, Unknown } from "./engine/model.ts";
 import { edgeFields, positive } from "./engine/plugin.ts";
 import { connectivity } from "./rules/connectivity.ts";
+import { placementCover } from "./rules/placement-cover.ts";
 import { plugins } from "./rules/registry.ts";
 import { readMask } from "./shapes.ts";
 export type { Edge, Puzzle } from "./engine/model.ts";
@@ -108,8 +109,21 @@ export function createDecoder(registry: readonly Plugin[]) {
                 if (constraint) constraints.push(constraint);
             }
         }
-        if (constraints.filter((c) => c.placements).length > 1)
-            throw new Error("Multiple placement sources");
+        const sources = constraints.filter((c) => c.placements);
+        if (sources.length > 1) throw new Error("Multiple placement sources");
+        if (!sources.length) {
+            for (const constraint of constraints) {
+                const placements = constraint.fallbackPlacements?.();
+                if (!placements) continue;
+                // The originating rule still validates complete answers independently.
+                constraints.push({
+                    name: "PlacementCover",
+                    ...placementCover(board, placements),
+                    validate: () => true,
+                });
+                break;
+            }
+        }
         return { ...board, constraints, initial };
     };
 }

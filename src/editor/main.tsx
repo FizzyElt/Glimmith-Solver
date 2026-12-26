@@ -297,6 +297,7 @@ function App() {
                                         mismatch: false,
                                         mixing: false,
                                         solitary: false,
+                                        rectangle: null,
                                         shapes: [],
                                         limit: null,
                                     })

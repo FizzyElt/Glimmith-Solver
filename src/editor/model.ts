@@ -56,6 +56,7 @@ export interface Draft {
     mismatch: boolean;
     mixing: boolean;
     solitary: boolean;
+    rectangle: "Rectangle" | "NonRectangle" | null;
     limit:
         | null
         | { _tag: "RegionSize"; size: number }
@@ -126,6 +127,7 @@ export function toJSON(d: Draft) {
     if (d.limit) rules.push({ ...d.limit });
     if (d.mismatch) rules.push({ _tag: "Mismatch" as const });
     if (d.mixing) rules.push({ _tag: "Mixing" as const });
+    if (d.rectangle) rules.push({ _tag: d.rectangle });
     if (d.solitary) rules.push({ _tag: "Solitary" as const });
     if (d.pool) rules.push({ _tag: "ShapePool" as const, shapes: d.shapes });
     return {
@@ -181,6 +183,9 @@ export function fromJSON(input: unknown): Draft {
         shapes,
         mismatch: rules.some((rule) => rule._tag === "Mismatch"),
         mixing: rules.some((rule) => rule._tag === "Mixing"),
+        rectangle:
+            rules.map((r) => r._tag).find((tag) => tag === "Rectangle" || tag === "NonRectangle") ??
+            null,
         solitary: rules.some((rule) => rule._tag === "Solitary"),
         pool: shapes.length > 0,
         limit: fixed ?? range ?? null,

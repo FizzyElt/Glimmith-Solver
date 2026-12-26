@@ -285,19 +285,22 @@ test("cycle boundary symbols, rose windows and palisade patterns with wheel and 
     await page.goto("/");
     const button = (name: string) => page.getByRole("button", { name, exact: true });
     const board = page.getByLabel("盤面", { exact: true });
-    const center = await board.evaluate((el) => {
-        const p = new DOMPoint(40, 40).matrixTransform((el as SVGSVGElement).getScreenCTM()!);
-        return { x: p.x, y: p.y };
-    });
+    // Picking a tool can scroll the page or expand the fence picker.
+    const center = () =>
+        board.evaluate((el) => {
+            const p = new DOMPoint(40, 40).matrixTransform((el as SVGSVGElement).getScreenCTM()!);
+            return { x: p.x, y: p.y };
+        });
 
     await button("雙生").click();
-    await page.mouse.move(center.x, center.y);
+    await board.hover();
     await page.mouse.wheel(0, 100);
     await expect(button("異生")).toHaveAttribute("aria-pressed", "true");
     await page.mouse.wheel(0, -100);
     await expect(button("雙生")).toHaveAttribute("aria-pressed", "true");
 
     await button("紅圓窗").click();
+    await board.hover();
     await page.mouse.wheel(0, 100);
     await expect(button("綠菱窗")).toHaveAttribute("aria-pressed", "true");
     await page.keyboard.press("[");
@@ -307,14 +310,44 @@ test("cycle boundary symbols, rose windows and palisade patterns with wheel and 
 
     await button("圍欄").click();
     await expect(button("相鄰兩邊")).toHaveAttribute("aria-pressed", "true");
+    await board.hover();
     await page.mouse.wheel(0, 100);
     await expect(button("相對兩邊")).toHaveAttribute("aria-pressed", "true");
     await page.keyboard.press("]");
     await expect(button("三邊")).toHaveAttribute("aria-pressed", "true");
-    await page.mouse.click(center.x, center.y);
+    const point = await center();
+    await page.mouse.click(point.x, point.y);
     await expect(board.locator('g[aria-label="圍欄：三邊"]')).toHaveCount(1);
 
     await button("格子").click();
+    await board.hover();
     await page.mouse.wheel(0, 100);
     await expect(button("格子")).toHaveAttribute("aria-pressed", "true");
+});
+
+test("rectangle modes are exclusive and survive JSON round trip", async ({ page }) => {
+    await page.goto("/");
+    const mode = page.getByLabel("矩形限制");
+    await expect(mode).toHaveValue("none");
+    await mode.selectOption("Rectangle");
+    await mode.selectOption("NonRectangle");
+    const download = page.waitForEvent("download");
+    await page.getByRole("button", { name: "匯出 JSON" }).click();
+    const file = await (await download).path();
+    const { rules } = JSON.parse(await readFile(file, "utf8"));
+    expect(rules).toContainEqual({ _tag: "NonRectangle" });
+    expect(rules).not.toContainEqual({ _tag: "Rectangle" });
+    await page.getByRole("button", { name: "新盤面" }).click();
+    await expect(mode).toHaveValue("none");
+    await page.locator("input[type=file]").setInputFiles(file);
+    await expect(mode).toHaveValue("NonRectangle");
+});
+
+test("solve rectangle and solitary clues without enabling a shape pool", async ({ page }) => {
+    await page.goto("/");
+    await page.locator("input[type=file]").setInputFiles("fixtures/rectangle-solitary.json");
+    await expect(page.getByLabel("矩形限制")).toHaveValue("Rectangle");
+    await expect(page.getByRole("switch", { name: "形狀池", exact: true })).not.toBeChecked();
+    await page.getByRole("button", { name: "求解" }).click();
+    await expect(page.getByRole("status")).toContainText("唯一解");
 });

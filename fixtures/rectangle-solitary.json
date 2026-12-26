@@ -1,0 +1,110 @@
+{
+  "version": 1,
+  "board": {
+    "width": 10,
+    "height": 10,
+    "mask": [
+      "##########",
+      "##########",
+      "##########",
+      "##########",
+      "##########",
+      "##########",
+      "##########",
+      "##########",
+      "##########",
+      "##########"
+    ]
+  },
+  "rules": [
+    {
+      "_tag": "Rectangle"
+    },
+    {
+      "_tag": "Solitary"
+    }
+  ],
+  "clues": [
+    {
+      "_tag": "Palisade",
+      "cell": [
+        0,
+        0
+      ],
+      "pattern": "corner"
+    },
+    {
+      "_tag": "Palisade",
+      "cell": [
+        2,
+        3
+      ],
+      "pattern": "corner"
+    },
+    {
+      "_tag": "Palisade",
+      "cell": [
+        4,
+        1
+      ],
+      "pattern": "corner"
+    },
+    {
+      "_tag": "Palisade",
+      "cell": [
+        1,
+        7
+      ],
+      "pattern": "corner"
+    },
+    {
+      "_tag": "Palisade",
+      "cell": [
+        3,
+        8
+      ],
+      "pattern": "corner"
+    },
+    {
+      "_tag": "Palisade",
+      "cell": [
+        6,
+        9
+      ],
+      "pattern": "corner"
+    },
+    {
+      "_tag": "Palisade",
+      "cell": [
+        5,
+        6
+      ],
+      "pattern": "corner"
+    },
+    {
+      "_tag": "Palisade",
+      "cell": [
+        7,
+        4
+      ],
+      "pattern": "corner"
+    },
+    {
+      "_tag": "Palisade",
+      "cell": [
+        8,
+        5
+      ],
+      "pattern": "corner"
+    },
+    {
+      "_tag": "Palisade",
+      "cell": [
+        9,
+        2
+      ],
+      "pattern": "corner"
+    }
+  ],
+  "givens": []
+}

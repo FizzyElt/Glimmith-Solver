@@ -270,6 +270,36 @@ export function Settings({ draft: d, update }: { draft: Draft; update: (d: Draft
                     </div>
                 )}
                 <div {...stylex.props(s.divider)} />
+                <label {...stylex.props(s.row, s.between)}>
+                    矩形限制
+                    <select
+                        {...stylex.props(s.select)}
+                        aria-label="矩形限制"
+                        value={d.rectangle ?? "none"}
+                        onChange={(e) => {
+                            const value = e.target.value;
+                            update({
+                                ...d,
+                                rectangle:
+                                    value === "Rectangle" || value === "NonRectangle"
+                                        ? value
+                                        : null,
+                            });
+                        }}
+                    >
+                        <option value="none">無限制</option>
+                        <option value="Rectangle">方塊</option>
+                        <option value="NonRectangle">非方塊</option>
+                    </select>
+                </label>
+                {d.rectangle && (
+                    <div {...stylex.props(s.small)}>
+                        {d.rectangle === "Rectangle"
+                            ? "所有區域都必須是矩形"
+                            : "每個區域都不能是矩形"}
+                    </div>
+                )}
+                <div {...stylex.props(s.divider)} />
                 <div {...stylex.props(s.row, s.between)}>
                     相異
                     <Toggle
