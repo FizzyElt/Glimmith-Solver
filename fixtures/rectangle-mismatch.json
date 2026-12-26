@@ -1,0 +1,154 @@
+{
+  "version": 1,
+  "board": {
+    "width": 14,
+    "height": 14,
+    "mask": [
+      "....####......",
+      ".############.",
+      ".############.",
+      ".############.",
+      ".############.",
+      ".#####..######",
+      "#####....#####",
+      "#####....#####",
+      "######..######",
+      ".##########...",
+      ".##########...",
+      ".##########...",
+      ".##########...",
+      ".....####....."
+    ]
+  },
+  "rules": [
+    {
+      "_tag": "Mismatch"
+    },
+    {
+      "_tag": "Rectangle"
+    }
+  ],
+  "clues": [],
+  "givens": [
+    {
+      "cell": [
+        4,
+        0
+      ],
+      "direction": "Down",
+      "state": "Separated"
+    },
+    {
+      "cell": [
+        1,
+        1
+      ],
+      "direction": "Right",
+      "state": "Separated"
+    },
+    {
+      "cell": [
+        0,
+        8
+      ],
+      "direction": "Right",
+      "state": "Separated"
+    },
+    {
+      "cell": [
+        1,
+        11
+      ],
+      "direction": "Down",
+      "state": "Separated"
+    },
+    {
+      "cell": [
+        7,
+        12
+      ],
+      "direction": "Down",
+      "state": "Separated"
+    },
+    {
+      "cell": [
+        8,
+        12
+      ],
+      "direction": "Down",
+      "state": "Separated"
+    },
+    {
+      "cell": [
+        12,
+        5
+      ],
+      "direction": "Right",
+      "state": "Separated"
+    },
+    {
+      "cell": [
+        5,
+        4
+      ],
+      "direction": "Right",
+      "state": "Separated"
+    },
+    {
+      "cell": [
+        7,
+        4
+      ],
+      "direction": "Right",
+      "state": "Separated"
+    },
+    {
+      "cell": [
+        9,
+        5
+      ],
+      "direction": "Down",
+      "state": "Separated"
+    },
+    {
+      "cell": [
+        9,
+        7
+      ],
+      "direction": "Down",
+      "state": "Separated"
+    },
+    {
+      "cell": [
+        7,
+        9
+      ],
+      "direction": "Right",
+      "state": "Separated"
+    },
+    {
+      "cell": [
+        5,
+        9
+      ],
+      "direction": "Right",
+      "state": "Separated"
+    },
+    {
+      "cell": [
+        4,
+        5
+      ],
+      "direction": "Down",
+      "state": "Separated"
+    },
+    {
+      "cell": [
+        4,
+        7
+      ],
+      "direction": "Down",
+      "state": "Separated"
+    }
+  ]
+}

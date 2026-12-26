@@ -166,3 +166,55 @@ test("non-rectangles and oversized boards skip the automatic cover", () => {
     assert.ok(propagate(large, state));
     assert.equal(state[large.edges.findIndex((e) => e.a === 1 && e.b === 65)], Joined);
 });
+
+test("masked 14x14 board fits the placement budget and has one distinct-rectangle cover", () => {
+    const input = JSON.parse(readFileSync("fixtures/rectangle-mismatch.json", "utf8"));
+    const p = decodePuzzle(toJSON(fromJSON(input)));
+    const ctx = propagateState(p, p.initial.slice());
+    assert.equal(ctx?.candidates?.length, 1752);
+    const rows = [
+        "....AABB......",
+        ".CDDDDBBEEEEE.",
+        ".CDDDDBBEEEEE.",
+        ".CDDDDBBEEEEE.",
+        ".CDDDDBBEEEEE.",
+        ".CDDDD..EEEEEF",
+        "GCHHH....IIJJJ",
+        "GCHHH....IIJJJ",
+        "GCKKKK..LLLJJJ",
+        ".CKKKKMMLLL...",
+        ".CKKKKMMLLL...",
+        ".CKKKKMMLLL...",
+        ".NNNNNMMLLL...",
+        ".....OOOO.....",
+    ];
+    assert.deepEqual(solve(p), {
+        status: "unique",
+        labels: Array.from(rows.join(""), (c) => (c === "." ? 0 : c.charCodeAt(0) - 64)),
+    });
+});
+
+test("masked placement generation covers every legal rectangle once, including tall-only sizes", () => {
+    for (let mask = 1; mask < 64; mask++) {
+        const rows = Array.from({ length: 3 }, (_, y) =>
+            [0, 1].map((x) => (mask & (1 << (2 * y + x)) ? "#" : ".")).join(""),
+        );
+        const p = decodePuzzle({
+            ...base,
+            board: { width: 2, height: 3, mask: rows },
+            rules: [rectangle],
+        });
+        const placements = p.constraints.find((c) => c.placements)!.placements!;
+        const expected: string[] = [];
+        for (let top = 0; top < 3; top++)
+            for (let bottom = top; bottom < 3; bottom++)
+                for (let left = 0; left < 2; left++)
+                    for (let right = left; right < 2; right++) {
+                        const cells = [];
+                        for (let y = top; y <= bottom; y++)
+                            for (let x = left; x <= right; x++) cells.push(2 * y + x);
+                        if (cells.every((i) => p.active[i])) expected.push(cells.join());
+                    }
+        assert.deepEqual(placements.map((c) => c.cells.join()).sort(), expected.sort());
+    }
+});

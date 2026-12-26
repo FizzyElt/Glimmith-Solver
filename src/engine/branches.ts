@@ -16,6 +16,8 @@ export interface Branch {
 }
 // Each solution of the current state must satisfy exactly one alternative.
 export interface BranchSuggestion {
+    // A rule may prefer branching on a complete region over a single edge.
+    readonly preferred?: boolean;
     readonly branches: readonly Branch[];
 }
 
@@ -61,6 +63,7 @@ export function selectBranches(
         for (const suggestion of constraint.suggest(ctx)) {
             const choice = normalize(ctx, suggestion);
             if (!choice) continue;
+            if (suggestion.preferred) return choice.branches;
             for (const edge of choice.edges) frequency.set(edge, (frequency.get(edge) ?? 0) + 1);
             const count = choice.branches.length;
             if (choice.score < bestScore || (choice.score === bestScore && count > bestCount))

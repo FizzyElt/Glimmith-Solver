@@ -3,6 +3,13 @@ import type { Placement } from "../shapes.ts";
 import { Joined, Separated, Unknown, type Board, type Constraint } from "../engine/model.ts";
 import { placementBranch } from "./placement-branch.ts";
 
+export function placementsByCell(board: Board, placements: readonly Placement[]) {
+    const byCell = board.active.map((): Placement[] => []);
+    for (const placement of placements)
+        for (const cell of placement.cells) byCell[cell]!.push(placement);
+    return byCell;
+}
+
 // The source must enumerate every allowed region. Each cell belongs to exactly one.
 export function placementCover(
     p: Board,
@@ -12,10 +19,7 @@ export function placementCover(
         placements,
         *suggest(ctx) {
             // Every active cell must be covered by exactly one surviving placement.
-            const byCell = p.active.map((): Placement[] => []);
-            for (const placement of ctx.candidates!)
-                for (const cell of placement.cells) byCell[cell]!.push(placement);
-            for (const options of byCell) {
+            for (const options of placementsByCell(p, ctx.candidates!)) {
                 if (options.length < 2) continue;
                 // Avoid materializing huge suggestions that cannot beat single-edge branching.
                 // Even before known edges are removed, the smallest option bounds impact.

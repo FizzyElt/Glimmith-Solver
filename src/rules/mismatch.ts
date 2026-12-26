@@ -1,14 +1,31 @@
 import { Schema } from "effect";
 
 import { definePlugin } from "../engine/plugin.ts";
-import { shapeKey } from "../shapes.ts";
+import { type Placement, shapeKey } from "../shapes.ts";
 import { closedRegions } from "./closed-regions.ts";
+import { placementBranch } from "./placement-branch.ts";
+import { placementsByCell } from "./placement-cover.ts";
 
 export const mismatch = definePlugin(
     "Mismatch",
     "rules",
     Schema.Struct({ _tag: Schema.Literal("Mismatch") }),
     () => ({
+        *suggest(ctx) {
+            if (!ctx.candidates) return;
+            // Choosing a whole region also removes its shape everywhere else.
+            // A single unresolved edge does not capture that global impact.
+            let best: Placement[] | undefined;
+            for (const options of placementsByCell(ctx.board, ctx.candidates)) {
+                if (options.length > 1 && (!best || options.length < best.length)) best = options;
+            }
+            // Avoid placing hundreds of large children on the stack.
+            if (best && best.length <= 64) {
+                // The solver explores the last branch first.
+                best.sort((a, b) => a.cells.length - b.cells.length);
+                yield { preferred: true, branches: best.map(placementBranch) };
+            }
+        },
         validate({ regions, shapeOf }) {
             const keys = new Set(regions.map((region) => shapeOf(region[0]!)));
             return keys.size === regions.length;

@@ -4,22 +4,38 @@ import { type Board, type Constraint, Unknown } from "../engine/model.ts";
 import { definePlugin } from "../engine/plugin.ts";
 import { compilePool } from "../shapes.ts";
 
-// Sum the lengths of all intervals on one axis. The product across both
-// axes bounds the number of stored cell references, even on a masked board.
-function intervalCells(n: number) {
-    return (n * (n + 1) * (n + 2)) / 6;
-}
-
+// For each band of rows, count only column intervals with no missing cells.
+// A run of length n contributes n*(n+1)*(n+2)/6 cells across all intervals.
 function rectanglePlacements({ width, height, active, edges }: Board) {
-    // Never truncate a cover: missing even one possible region could remove solutions.
-    if (intervalCells(width) * intervalCells(height) > 150_000) return undefined;
+    const widths = new Int32Array(height + 1);
+    let cost = 0;
+    for (let top = 0; top < height; top++) {
+        const columns = new Uint8Array(width).fill(1);
+        for (let bottom = top; bottom < height; bottom++) {
+            const h = bottom - top + 1;
+            let run = 0,
+                longest = 0;
+            for (let x = 0; x < width; x++) {
+                if (!active[bottom * width + x]) columns[x] = 0;
+                run = columns[x] ? run + 1 : 0;
+                longest = Math.max(longest, run);
+                // All intervals ending here have lengths 1 through run.
+                cost += (h * run * (run + 1)) / 2;
+                if (cost > 150_000) return undefined;
+            }
+            if (!longest) break;
+            widths[h] = Math.max(widths[h]!, longest);
+        }
+    }
     const shapes: string[][] = [];
-    // compilePool rotates each shape, so one representative per pair suffices.
-    for (let h = 1; h <= Math.min(width, height); h++) {
-        for (let w = h; w <= Math.max(width, height); w++) {
+    for (const [h, maxWidth] of widths.entries()) {
+        for (let w = 1; w <= maxWidth; w++) {
+            // compilePool generates both orientations. Skip an already emitted rotation.
+            if (w < h && widths[w]! >= h) continue;
             shapes.push(Array(h).fill("#".repeat(w)));
         }
     }
+    if (!shapes.length) return [];
     return compilePool(shapes, width, height, active, edges).placements;
 }
 
