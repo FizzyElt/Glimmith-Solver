@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import ranged from "../fixtures/difference-range.json" with { type: "json" };
 import sample from "../fixtures/difference.json" with { type: "json" };
 import { fromJSON, toJSON, expandSide } from "../src/editor/model.ts";
 import { decodePuzzle, Separated } from "../src/puzzle.ts";
@@ -83,4 +84,40 @@ test("the 38 clues from the screenshot solve uniquely with the four shapes", () 
     const result = solve(decodePuzzle(input));
     assert.equal(result.status, "unique");
     assert.equal(new Set(result.labels).size, 29);
+});
+
+test("bounded difference covers agree with exhaustive partitions on masked boards", () => {
+    const rules = [{ _tag: "RegionRange", min: 2, max: 5 }, { _tag: "Differentiation" }];
+    for (const mask of [
+        ["###", "###", "###"],
+        ["###", "##.", "###"],
+    ]) {
+        const input = { ...base, board: { width: 3, height: 3, mask } };
+        const p = decodePuzzle(input);
+        const all = [...solutions(p)];
+        for (const delta of [0, 1, 2, 3, 4]) {
+            const clues = [clue(delta), clue(1, [1, 0], "Down")];
+            const expected = all.filter((labels) => {
+                const sizes = labels.map((id) => labels.filter((v) => v === id).length);
+                return (
+                    labels.every((id, i) => !id || (sizes[i]! >= 2 && sizes[i]! <= 5)) &&
+                    p.edges.every(({ a, b }) => labels[a] === labels[b] || sizes[a] !== sizes[b]) &&
+                    labels[0] !== labels[1] &&
+                    Math.abs(sizes[0]! - sizes[1]!) === delta &&
+                    Math.abs(sizes[1]! - sizes[4]!) === 1
+                );
+            });
+            const actual = [...solutions(decodePuzzle({ ...input, rules, clues }))];
+            assert.deepEqual(
+                actual.map((l) => l.join()).sort(),
+                expected.map((l) => l.join()).sort(),
+            );
+        }
+    }
+});
+
+test("26 difference clues determine a unique tiling with areas two through five", () => {
+    const result = solve(decodePuzzle(ranged));
+    assert.equal(result.status, "unique");
+    assert.equal(new Set(result.labels.filter(Boolean)).size, 26);
 });

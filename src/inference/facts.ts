@@ -21,6 +21,7 @@ export interface Facts {
     NoFourWayBorders: true;
     HasSameShapePair: true;
     HasInequality: true;
+    HasDifference: true;
     AreaRange: { readonly min: number; readonly max: number };
     HasDifferentShapePair: true;
     JoinAllEdges: true;

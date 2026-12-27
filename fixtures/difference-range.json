@@ -1,0 +1,190 @@
+{
+    "version": 1,
+    "board": {
+        "width": 10,
+        "height": 12,
+        "mask": [
+            "....###...",
+            "....###...",
+            "....######",
+            ".#########",
+            ".#########",
+            "##########",
+            "##########",
+            "########..",
+            "########..",
+            "..######..",
+            "..####....",
+            "..####...."
+        ]
+    },
+    "rules": [
+        {
+            "_tag": "RegionRange",
+            "min": 2,
+            "max": 5
+        },
+        {
+            "_tag": "Differentiation"
+        }
+    ],
+    "clues": [
+        {
+            "cell": [3, 3],
+            "direction": "Right",
+            "_tag": "Difference",
+            "value": 2
+        },
+        {
+            "cell": [4, 3],
+            "direction": "Down",
+            "_tag": "Difference",
+            "value": 1
+        },
+        {
+            "cell": [4, 4],
+            "direction": "Right",
+            "_tag": "Difference",
+            "value": 1
+        },
+        {
+            "cell": [5, 4],
+            "direction": "Down",
+            "_tag": "Difference",
+            "value": 1
+        },
+        {
+            "cell": [6, 4],
+            "direction": "Down",
+            "_tag": "Difference",
+            "value": 1
+        },
+        {
+            "cell": [6, 4],
+            "direction": "Right",
+            "_tag": "Difference",
+            "value": 1
+        },
+        {
+            "cell": [6, 3],
+            "direction": "Right",
+            "_tag": "Difference",
+            "value": 1
+        },
+        {
+            "cell": [6, 2],
+            "direction": "Right",
+            "_tag": "Difference",
+            "value": 2
+        },
+        {
+            "cell": [4, 5],
+            "direction": "Right",
+            "_tag": "Difference",
+            "value": 1
+        },
+        {
+            "cell": [4, 6],
+            "direction": "Right",
+            "_tag": "Difference",
+            "value": 1
+        },
+        {
+            "cell": [4, 7],
+            "direction": "Right",
+            "_tag": "Difference",
+            "value": 1
+        },
+        {
+            "cell": [4, 7],
+            "direction": "Down",
+            "_tag": "Difference",
+            "value": 1
+        },
+        {
+            "cell": [3, 7],
+            "direction": "Down",
+            "_tag": "Difference",
+            "value": 1
+        },
+        {
+            "cell": [2, 7],
+            "direction": "Down",
+            "_tag": "Difference",
+            "value": 1
+        },
+        {
+            "cell": [1, 8],
+            "direction": "Right",
+            "_tag": "Difference",
+            "value": 2
+        },
+        {
+            "cell": [4, 8],
+            "direction": "Right",
+            "_tag": "Difference",
+            "value": 1
+        },
+        {
+            "cell": [5, 8],
+            "direction": "Down",
+            "_tag": "Difference",
+            "value": 1
+        },
+        {
+            "cell": [5, 9],
+            "direction": "Right",
+            "_tag": "Difference",
+            "value": 2
+        },
+        {
+            "cell": [4, 10],
+            "direction": "Right",
+            "_tag": "Difference",
+            "value": 2
+        },
+        {
+            "cell": [2, 9],
+            "direction": "Right",
+            "_tag": "Difference",
+            "value": 2
+        },
+        {
+            "cell": [0, 7],
+            "direction": "Right",
+            "_tag": "Difference",
+            "value": 2
+        },
+        {
+            "cell": [2, 4],
+            "direction": "Right",
+            "_tag": "Difference",
+            "value": 2
+        },
+        {
+            "cell": [3, 5],
+            "direction": "Right",
+            "_tag": "Difference",
+            "value": 2
+        },
+        {
+            "cell": [5, 6],
+            "direction": "Right",
+            "_tag": "Difference",
+            "value": 2
+        },
+        {
+            "cell": [8, 5],
+            "direction": "Right",
+            "_tag": "Difference",
+            "value": 2
+        },
+        {
+            "cell": [6, 8],
+            "direction": "Right",
+            "_tag": "Difference",
+            "value": 2
+        }
+    ],
+    "givens": []
+}

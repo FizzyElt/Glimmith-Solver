@@ -24,6 +24,7 @@ export const difference = definePlugin(
         links.set(index, data.value);
         if (links.size > 1) return;
         differences.set(board, links);
+        compiler.addFact("HasDifference", true);
         return {
             validate({ labels, regions }) {
                 for (const [i, value] of links) {
