@@ -91,7 +91,11 @@ export const area = definePlugin(
     },
 );
 
-function propagateExact(ctx: SolverContext, required: Map<number, number>, targets: number[]) {
+export function propagateExact(
+    ctx: SolverContext,
+    required: Map<number, number>,
+    targets: number[],
+) {
     const { roots, sizes } = ctx.regions;
     const nodes = Array.from(sizes.keys()).filter((i) => sizes[i]);
     const domains = new Map(

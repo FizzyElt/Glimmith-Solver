@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import chain from "../fixtures/inequality-chain.json" with { type: "json" };
 import mismatch from "../fixtures/inequality-mismatch.json" with { type: "json" };
 import chained from "../fixtures/inequality-nonrectangle.json" with { type: "json" };
 import sample from "../fixtures/inequality.json" with { type: "json" };
@@ -92,4 +93,27 @@ test("masked 13x13 with inequalities and globally distinct shapes solves uniquel
     const result = solve(decodePuzzle(mismatch));
     assert.equal(result.status, "unique");
     assert.equal(new Set(result.labels.filter(Boolean)).size, 31);
+});
+
+test("a strict chain fills the 6x6 board with areas one through eight", () => {
+    const result = solve(decodePuzzle(chain));
+    assert.equal(result.status, "unique");
+    const anchors = [14, 13, 19, 25, 26, 27, 21, 15];
+    assert.deepEqual(
+        anchors.map((i) => result.labels.filter((n) => n === result.labels[i]).length),
+        [1, 2, 3, 4, 5, 6, 7, 8],
+    );
+});
+
+test("overlapping chains can share a region outside their common path", () => {
+    const clues = [clue([1, 0], "Down"), clue([1, 1], "Right"), clue([2, 0], "Down")];
+    const expected = [...solutions(decodePuzzle(base))].filter((labels) => {
+        const area = (i: number) => labels.filter((n) => n === labels[i]).length;
+        return area(1) > area(4) && area(4) > area(5) && area(2) > area(5);
+    });
+    assert.ok(expected.some((labels) => labels[1] === labels[2]));
+    assert.deepEqual(
+        [...solutions(decodePuzzle({ ...base, clues }))].map((l) => l.join()).sort(),
+        expected.map((l) => l.join()).sort(),
+    );
 });

@@ -3,6 +3,7 @@ import { Schema } from "effect";
 import { type Board, Separated } from "../engine/model.ts";
 import { definePlugin, edgeFields } from "../engine/plugin.ts";
 import { retainSupportedNeighbors } from "./adjacent-placements.ts";
+import { propagateExact } from "./area.ts";
 import { propagateRegionExits } from "./region-size.ts";
 
 type Comparison = { large: number; small: number };
@@ -43,6 +44,12 @@ export const inequality = definePlugin(
                 const high = possible.roots.map((r) =>
                     Math.min(possible.sizes[r]!, range?.max ?? Infinity),
                 );
+                // Regions on one strict path are distinct. Sibling paths may share
+                // regions, so keep only the largest sum of lower bounds per endpoint.
+                const total = ctx.facts.ActiveCells!;
+                const sum = low.slice();
+                const previous = new Int32Array(sizes.length).fill(-1);
+                let full = -1;
                 // Strict comparisons tighten both ends of a chain, regardless of clue order.
                 for (let pass = 0; ; pass++) {
                     let changed = false;
@@ -54,6 +61,14 @@ export const inequality = definePlugin(
                             low[a] = low[b]! + 1;
                             changed = true;
                         }
+                        const needed = sum[b]! + low[a]!;
+                        if (needed > total) return false;
+                        if (needed > sum[a]!) {
+                            sum[a] = needed;
+                            previous[a] = b;
+                            if (needed === total) full = a;
+                            changed = true;
+                        }
                         if (high[b]! >= high[a]!) {
                             high[b] = high[a]! - 1;
                             changed = true;
@@ -62,6 +77,12 @@ export const inequality = definePlugin(
                     if (!changed) break;
                     // A simple path has at most links.size edges. Further changes imply a cycle.
                     if (pass >= links.size) return false;
+                }
+                if (full !== -1) {
+                    // No spare cells: every region on this path has its minimum area.
+                    const required = new Map<number, number>();
+                    for (let r = full; r !== -1; r = previous[r]!) required.set(r, low[r]!);
+                    return propagateExact(ctx, required, [...required.values()]);
                 }
                 return propagateRegionExits(
                     ctx,
