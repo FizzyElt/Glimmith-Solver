@@ -4,7 +4,8 @@ import type { SolverContext } from "../engine/context.ts";
 
 import { type Constraint, Unknown } from "../engine/model.ts";
 import { type Compiler, definePlugin, positive } from "../engine/plugin.ts";
-import { compilePool } from "../shapes.ts";
+import { boundedPlacements } from "../shapes.ts";
+import { compatiblePlacement } from "./placement-branch.ts";
 
 export const regionSize = definePlugin(
     "RegionSize",
@@ -30,14 +31,20 @@ export const regionRange = definePlugin(
 function bounds(compiler: Compiler, min: number, max: number): Omit<Constraint, "name"> {
     if (min > max) throw new Error("範圍下限不可大於上限");
     if (min === max) compiler.addFact("FixedArea", min);
+    else compiler.addFact("AreaRange", { min, max });
     const accepts = (n: number) => n >= min && n <= max;
     return {
-        fallbackPlacements(facts) {
-            if (!facts.HasInequality || max > 3) return;
-            const { width, height, active, edges } = compiler.board;
-            // All connected shapes of up to three cells, including both triominoes.
-            return compilePool([["#"], ["##"], ["###"], ["##", "#."]], width, height, active, edges)
-                .placements;
+        fallbackPlacements(facts, initialContext) {
+            if (!facts.HasInequality) return;
+            // Larger pools pay off when choosing a region eliminates its shape globally.
+            // Limit the expansion to six cells and small boards to bound memory.
+            if (max > 3 && (!facts.DistinctShapes || max > 6 || compiler.board.active.length > 256))
+                return;
+            const ctx = initialContext();
+            if (!ctx) return [];
+            return boundedPlacements(compiler.board, min, max).filter((p) =>
+                compatiblePlacement(ctx, p),
+            );
         },
         acceptsPlacement: (c) => accepts(c.cells.length),
         validate: ({ regions }) => regions.every((region) => accepts(region.length)),
@@ -47,8 +54,33 @@ function bounds(compiler: Compiler, min: number, max: number): Omit<Constraint, 
 
 export function propagateBounds(ctx: SolverContext, min: number, max: number) {
     const p = ctx.board;
+    if (
+        !propagateRegionExits(
+            ctx,
+            () => min,
+            () => max,
+        )
+    )
+        return false;
+    // No final region can cross the perimeter of a possible component.
+    const possible = ctx.possibleRegions();
+    if (possible.sizes.some((n) => Math.ceil(n / max) > Math.floor(n / min))) return false;
+    // A component smaller than two minimum regions must stay together.
+    for (const [i, { a }] of p.edges.entries()) {
+        if (ctx.edge(i) === Unknown && possible.sizes[possible.roots[a]!]! < 2 * min) {
+            if (!ctx.join(i)) return false;
+        }
+    }
+    return true;
+}
+
+export function propagateRegionExits(
+    ctx: SolverContext,
+    min: (root: number) => number,
+    max: (root: number) => number,
+) {
+    const p = ctx.board;
     const { roots, sizes } = ctx.regions;
-    if (sizes.some((n) => n > max)) return false;
     const exits = new Int32Array(roots.length);
     const last = new Int32Array(roots.length);
     for (const [i, { a, b }] of p.edges.entries()) {
@@ -56,7 +88,8 @@ export function propagateBounds(ctx: SolverContext, min: number, max: number) {
         const x = roots[a]!,
             y = roots[b]!;
         if (x === y) continue;
-        if (sizes[x]! + sizes[y]! > max) {
+        // A merged region must fit both intervals and contain both fragments.
+        if (Math.max(min(x), min(y), sizes[x]! + sizes[y]!) > Math.min(max(x), max(y))) {
             if (!ctx.separate(i)) return false;
             continue;
         }
@@ -64,19 +97,12 @@ export function propagateBounds(ctx: SolverContext, min: number, max: number) {
         exits[y] = exits[y]! + 1;
         last[x] = last[y] = i;
     }
-    // No final region can cross the perimeter of a possible component.
-    const possible = ctx.possibleRegions();
-    if (possible.sizes.some((n) => Math.ceil(n / max) > Math.floor(n / min))) return false;
     for (const [i, n] of sizes.entries()) {
-        if (n === 0 || n >= min) continue;
+        if (!n) continue;
+        if (Math.max(n, min(i)) > max(i)) return false;
+        if (n >= min(i)) continue;
         if (exits[i] === 0) return false;
         if (exits[i] === 1 && !ctx.join(last[i]!)) return false;
-    }
-    // A component smaller than two minimum regions must stay together.
-    for (const [i, { a }] of p.edges.entries()) {
-        if (ctx.edge(i) === Unknown && possible.sizes[possible.roots[a]!]! < 2 * min) {
-            if (!ctx.join(i)) return false;
-        }
     }
     return true;
 }

@@ -3,7 +3,7 @@ import { Schema } from "effect";
 import { type Board, Separated } from "../engine/model.ts";
 import { definePlugin, edgeFields } from "../engine/plugin.ts";
 import { retainSupportedNeighbors } from "./adjacent-placements.ts";
-import { closedRegions } from "./closed-regions.ts";
+import { propagateRegionExits } from "./region-size.ts";
 
 type Comparison = { large: number; small: number };
 const comparisons = new WeakMap<Board, Map<number, Comparison>>();
@@ -37,14 +37,37 @@ export const inequality = definePlugin(
                     return true;
                 }
                 const { roots, sizes } = ctx.regions;
-                const closed = closedRegions(ctx);
                 const possible = ctx.possibleRegions();
-                for (const { large, small } of links.values()) {
-                    const root = roots[large]!;
-                    const max = closed.get(root)?.length ?? possible.sizes[possible.roots[large]!]!;
-                    if (root === roots[small] || max <= sizes[roots[small]!]!) return false;
+                const range = ctx.facts.AreaRange;
+                const low = Array.from(sizes, (n) => Math.max(n, range?.min ?? 1));
+                const high = possible.roots.map((r) =>
+                    Math.min(possible.sizes[r]!, range?.max ?? Infinity),
+                );
+                // Strict comparisons tighten both ends of a chain, regardless of clue order.
+                for (let pass = 0; ; pass++) {
+                    let changed = false;
+                    for (const { large, small } of links.values()) {
+                        const a = roots[large]!,
+                            b = roots[small]!;
+                        if (a === b || high[a]! <= low[b]!) return false;
+                        if (low[a]! <= low[b]!) {
+                            low[a] = low[b]! + 1;
+                            changed = true;
+                        }
+                        if (high[b]! >= high[a]!) {
+                            high[b] = high[a]! - 1;
+                            changed = true;
+                        }
+                    }
+                    if (!changed) break;
+                    // A simple path has at most links.size edges. Further changes imply a cycle.
+                    if (pass >= links.size) return false;
                 }
-                return true;
+                return propagateRegionExits(
+                    ctx,
+                    (r) => low[r]!,
+                    (r) => high[r]!,
+                );
             },
             allowsNeighbors(p, q) {
                 for (const edge of p.boundary) {

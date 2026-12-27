@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
 import { decodePuzzle, Joined } from "../src/puzzle.ts";
+import { boundedPlacements } from "../src/shapes.ts";
 import { solutions, solve } from "../src/solver.ts";
 import { validate } from "../src/validate.ts";
 
@@ -84,4 +85,20 @@ test("shape pruning agrees with exhaustive partitions for every partial 2x2 boar
         );
         assert.deepEqual(Array.from(solutions(p)).sort(), expected.sort());
     }
+});
+
+test("bounded placements cover every free polyomino through area six without duplicates", () => {
+    const board = decodePuzzle({
+        version: 1,
+        board: { width: 6, height: 6 },
+        rules: [],
+        clues: [],
+        givens: [],
+    });
+    const placements = boundedPlacements(board, 2, 6);
+    const counts = [1, 2, 3, 4, 5, 6].map(
+        (size) => new Set(placements.filter((p) => p.cells.length === size).map((p) => p.key)).size,
+    );
+    assert.deepEqual(counts, [0, 1, 2, 5, 12, 35]);
+    assert.equal(new Set(placements.map((p) => p.cells.join())).size, placements.length);
 });

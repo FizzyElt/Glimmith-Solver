@@ -1,0 +1,85 @@
+{
+    "version": 1,
+    "board": {
+        "width": 8,
+        "height": 8,
+        "mask": [
+            "####....",
+            "########",
+            "########",
+            "########",
+            "########",
+            "########",
+            "########",
+            "....####"
+        ]
+    },
+    "rules": [
+        {
+            "_tag": "RegionRange",
+            "min": 3,
+            "max": 6
+        },
+        {
+            "_tag": "NonRectangle"
+        }
+    ],
+    "clues": [
+        {
+            "_tag": "Inequality",
+            "cell": [1, 0],
+            "direction": "Right"
+        },
+        {
+            "_tag": "Inequality",
+            "cell": [4, 1],
+            "direction": "Left"
+        },
+        {
+            "_tag": "Inequality",
+            "cell": [4, 2],
+            "direction": "Up"
+        },
+        {
+            "_tag": "Inequality",
+            "cell": [5, 2],
+            "direction": "Left"
+        },
+        {
+            "_tag": "Inequality",
+            "cell": [1, 4],
+            "direction": "Up"
+        },
+        {
+            "_tag": "Inequality",
+            "cell": [2, 4],
+            "direction": "Left"
+        },
+        {
+            "_tag": "Inequality",
+            "cell": [3, 4],
+            "direction": "Left"
+        },
+        {
+            "_tag": "Inequality",
+            "cell": [7, 4],
+            "direction": "Up"
+        },
+        {
+            "_tag": "Inequality",
+            "cell": [7, 5],
+            "direction": "Up"
+        },
+        {
+            "_tag": "Inequality",
+            "cell": [6, 5],
+            "direction": "Left"
+        },
+        {
+            "_tag": "Inequality",
+            "cell": [6, 7],
+            "direction": "Left"
+        }
+    ],
+    "givens": []
+}

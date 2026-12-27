@@ -20,6 +20,7 @@ export interface Facts {
     AdjacentDifferentArea: true;
     HasSameShapePair: true;
     HasInequality: true;
+    AreaRange: { readonly min: number; readonly max: number };
     HasDifferentShapePair: true;
     JoinAllEdges: true;
     Contradiction: true;

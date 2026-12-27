@@ -12,7 +12,7 @@ export function retainSupportedNeighbors(ctx: SolverContext) {
                 const { a, b } = ctx.board.edges[i]!;
                 const other = p.cells.includes(a) ? b : a;
                 return byCell[other]!.some(
-                    (q) => ctx.allowsNeighbors(p, q) && !q.cells.some((c) => p.cells.includes(c)),
+                    (q) => !q.cells.some((c) => p.cells.includes(c)) && ctx.allowsNeighbors(p, q),
                 );
             }),
         );

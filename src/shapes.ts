@@ -1,4 +1,4 @@
-import type { Edge } from "./engine/model.ts";
+import type { Board, Edge } from "./engine/model.ts";
 
 type Point = readonly [number, number];
 
@@ -80,9 +80,41 @@ export function compilePool(
     anchor?: number,
 ) {
     if (!shapes.length) throw new Error("ShapePool must contain at least one shape");
+    return placeShapes(shapes.map(readShape), { width, height, active, edges }, anchor);
+}
+
+// Grow one representative per free polyomino. Extending a rotated or reflected
+// copy gives an equivalent extension of its representative.
+export function boundedPlacements(board: Board, min: number, max: number) {
+    const shapes: Point[][] = [];
+    let level: Point[][] = [[[0, 0]]];
+    for (let size = 1; size <= max; size++) {
+        if (size >= min) shapes.push(...level);
+        if (size === max) break;
+        const next = new Map<string, Point[]>();
+        for (const points of level) {
+            for (const [x, y] of points) {
+                for (const [u, v] of [
+                    [x - 1, y],
+                    [x + 1, y],
+                    [x, y - 1],
+                    [x, y + 1],
+                ] as const) {
+                    if (points.some(([i, j]) => i === u && j === v)) continue;
+                    const grown: Point[] = [...points, [u, v]];
+                    const key = canonical(orientations(grown));
+                    if (!next.has(key)) next.set(key, grown);
+                }
+            }
+        }
+        level = [...next.values()];
+    }
+    return placeShapes(shapes, board).placements;
+}
+
+function placeShapes(shapes: Point[][], { width, height, active, edges }: Board, anchor?: number) {
     const variants = new Map<string, { shape: Point[]; key: string }>();
-    for (const rows of shapes) {
-        const points = readShape(rows);
+    for (const points of shapes) {
         const rotations = orientations(points);
         const key = canonical(rotations);
         for (const [orientation, shape] of rotations) variants.set(orientation, { shape, key });
