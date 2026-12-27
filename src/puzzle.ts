@@ -8,6 +8,7 @@ import { Joined, Separated, Unknown } from "./engine/model.ts";
 import { edgeFields, positive } from "./engine/plugin.ts";
 import { collectFacts } from "./inference/compile.ts";
 import { inferences } from "./inference/registry.ts";
+import { propagateState } from "./propagate.ts";
 import { connectivity } from "./rules/connectivity.ts";
 import { placementCover } from "./rules/placement-cover.ts";
 import { plugins } from "./rules/registry.ts";
@@ -122,7 +123,9 @@ export function createDecoder(
         if (sources.length > 1) throw new Error("Multiple placement sources");
         if (!facts.Contradiction && !sources.length) {
             for (const constraint of constraints) {
-                const placements = constraint.fallbackPlacements?.(facts);
+                const placements = constraint.fallbackPlacements?.(facts, () =>
+                    propagateState({ ...board, constraints, initial, facts }, initial.slice()),
+                );
                 if (!placements) continue;
                 // The originating rule still validates complete answers independently.
                 constraints.push({

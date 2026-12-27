@@ -166,3 +166,55 @@ test("an oversized inferred pool is discarded entirely", () => {
     assert.ok(!p.constraints.some((c) => c.placements));
     assert.ok(propagate(p, p.initial.slice()));
 });
+
+test("Match and Palisade determine eight congruent regions before branching", () => {
+    const input = JSON.parse(readFileSync("fixtures/match-palisade.json", "utf8"));
+    for (const rules of [[match], [match, { _tag: "RegionSize", size: 9 }]]) {
+        const p = decodePuzzle({ ...input, rules });
+        const state = p.initial.slice();
+        const ctx = propagateState(p, state);
+        assert.equal(ctx?.candidates?.length, 8);
+        assert.ok(ctx.candidates.every((c) => c.cells.length === 9));
+        const labels = validate(p, state);
+        assert.ok(labels);
+        assert.deepEqual(solve(p), { status: "unique", labels });
+    }
+});
+
+test("growing a joined seed preserves every tiling across areas and islands", () => {
+    for (const mask of [
+        ["####", "####", "####"],
+        ["###.", "####", ".###"],
+        ["##.##", "##.##"],
+    ]) {
+        const board = { width: mask[0]!.length, height: mask.length, mask };
+        const input = { ...base, board };
+        const plain = decodePuzzle(input);
+        const all = [...solutions(plain)];
+        for (const { a, b } of plain.edges) {
+            const givens = [
+                {
+                    cell: [a % board.width, Math.floor(a / board.width)],
+                    direction: b === a + 1 ? "Right" : "Down",
+                    state: "Joined",
+                },
+            ];
+            const p = decodePuzzle({ ...input, givens });
+            assert.ok(p.constraints.some((c) => c.placements));
+            assert.deepEqual(
+                [...solutions(p)].sort(),
+                all.filter((labels) => labels[a] === labels[b]).sort(),
+            );
+        }
+    }
+});
+
+test("a partial search for copies cannot restrict the remaining areas", () => {
+    const p = decodePuzzle({
+        ...base,
+        board: { width: 8, height: 8 },
+        givens: [{ cell: [0, 0], direction: "Right", state: "Joined" }],
+    });
+    assert.ok(!p.constraints.some((c) => c.placements));
+    assert.ok(propagate(p, p.initial.slice().fill(Joined)));
+});

@@ -4,6 +4,7 @@ import { definePlugin } from "../engine/plugin.ts";
 import { shapeKey } from "../shapes.ts";
 import { localOptions } from "./area-options.ts";
 import { closedRegions } from "./closed-regions.ts";
+import { inferMatchPlacements } from "./match-placements.ts";
 import { propagateBounds } from "./region-size.ts";
 import { copies } from "./shape-pair.ts";
 
@@ -21,7 +22,7 @@ export const match = definePlugin(
                 const key = shapeOf(regions[0]![0]!);
                 return regions.every((cells) => shapeOf(cells[0]!) === key);
             },
-            fallbackPlacements(facts) {
+            fallbackPlacements(facts, initialContext) {
                 // One piece fixes the orientations available everywhere, even on other islands.
                 const piece = local.pieces.values().next().value?.[0];
                 const size = facts.FixedArea;
@@ -30,15 +31,20 @@ export const match = definePlugin(
                         return copies(board, piece.cells);
                     return;
                 }
-                if (!size) return;
+                const infer = () => {
+                    if (count > 128) return;
+                    const ctx = initialContext();
+                    return ctx ? inferMatchPlacements(ctx) : [];
+                };
+                if (!size) return infer();
                 // Every tiling covers the first active cell. Its possible regions
                 // represent all shapes that could tile this board, up to symmetry.
                 const options = local.around(board.active.indexOf(true), size);
-                if (!options) return;
+                if (!options) return infer();
                 const shapes = new Map(options.map((p) => [p.key, p.cells]));
                 // Each shape has at most eight orientations per active cell.
                 // Fall back as a whole if building the complete pool is too expensive.
-                if (8 * count * size * shapes.size > 250_000) return;
+                if (8 * count * size * shapes.size > 250_000) return infer();
                 return [...shapes.values()].flatMap((cells) => copies(board, cells));
             },
             propagate(ctx) {

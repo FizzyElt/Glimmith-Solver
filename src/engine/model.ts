@@ -29,7 +29,10 @@ export interface Constraint {
     readonly probeEdges?: boolean;
     readonly placements?: readonly Placement[];
     // Optional exhaustive source, evaluated only if no explicit pool was supplied.
-    fallbackPlacements?(facts: KnownFacts): readonly Placement[] | undefined;
+    fallbackPlacements?(
+        facts: KnownFacts,
+        initialContext: () => SolverContext | undefined,
+    ): readonly Placement[] | undefined;
     acceptsPlacement?(placement: Placement): boolean;
     allowsNeighbors?(a: Placement, b: Placement): boolean;
     suggest?(ctx: BranchContext): Iterable<BranchSuggestion>;
