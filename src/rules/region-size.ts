@@ -5,6 +5,7 @@ import type { SolverContext } from "../engine/context.ts";
 import { type Constraint, Unknown } from "../engine/model.ts";
 import { type Compiler, definePlugin, positive } from "../engine/plugin.ts";
 import { boundedPlacements } from "../shapes.ts";
+import { alternatingPlacements } from "./alternating-placements.ts";
 import { compatiblePlacement } from "./placement-branch.ts";
 
 export const regionSize = definePlugin(
@@ -38,13 +39,19 @@ function bounds(compiler: Compiler, min: number, max: number): Omit<Constraint, 
             // Small placement pools let Differentiation check every neighbor before
             // either region closes. Limit larger enumerations to small boards.
             const smallBoard = compiler.board.active.length <= 256;
+            const alternating = smallBoard && facts.AdjacentDifferentArea && max === min + 1;
             const byAdjacency = facts.AdjacentDifferentArea && max <= 4 && smallBoard;
             const byInequality =
                 facts.HasInequality &&
                 (max <= 3 || (facts.DistinctShapes && max <= 6 && smallBoard));
-            if (!byAdjacency && !byInequality) return;
+            if (!alternating && !byAdjacency && !byInequality) return;
             const ctx = initialContext();
             if (!ctx) return [];
+            if (alternating) {
+                const pool = alternatingPlacements(compiler.board, ctx, min, max);
+                if (pool) return pool;
+                if (!byAdjacency && !byInequality) return;
+            }
             return boundedPlacements(compiler.board, min, max).filter((p) =>
                 compatiblePlacement(ctx, p),
             );

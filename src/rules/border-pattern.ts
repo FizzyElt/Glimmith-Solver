@@ -33,7 +33,8 @@ function borderPattern(name: string, forbidden: number) {
         name,
         "rules",
         Schema.Struct({ _tag: Schema.Literal(name) }),
-        (_, { board }) => {
+        (_, { board, addFact }) => {
+            if (forbidden === 4) addFact("NoFourWayBorders", true);
             const points = junctions(board).filter(
                 ({ fixed, edges }) => fixed <= forbidden && fixed + edges.length >= forbidden,
             );

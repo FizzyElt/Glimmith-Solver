@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
 import brick from "../fixtures/differentiation-brick.json" with { type: "json" };
+import alternating from "../fixtures/differentiation-two-sizes.json" with { type: "json" };
 import { fromJSON, toJSON } from "../src/editor/model.ts";
 import { propagate } from "../src/propagate.ts";
 import { decodePuzzle, Joined } from "../src/puzzle.ts";
@@ -91,4 +92,63 @@ test("brick pattern selects a unique tiling of the masked 10x7 board", () => {
     assert.equal(new Set(result.labels.filter(Boolean)).size, 23);
     const withoutBrick = { ...brick, rules: brick.rules.filter((r) => r._tag !== "BrickPattern") };
     assert.equal(solve(decodePuzzle(withoutBrick)).status, "multiple");
+});
+
+test("two-size coloring matches exhaustive partitions with holes, givens and brick corners", () => {
+    for (const mask of [
+        ["###", "###", "###"],
+        ["###", "#.#", "###"],
+        ["###", "##.", "###"],
+    ]) {
+        const board = { width: 3, height: 3, mask };
+        for (const rules of [[], [{ _tag: "BrickPattern" }]]) {
+            const input = { ...base, board, rules };
+            const puzzle = decodePuzzle(input);
+            const all = [...solutions(puzzle)];
+            for (const min of [1, 2, 3, 4]) {
+                const range = { _tag: "RegionRange", min, max: min + 1 };
+                for (const givens of [
+                    [],
+                    [{ cell: [0, 0], direction: "Right", state: "Joined" }],
+                    [{ cell: [0, 0], direction: "Right", state: "Separated" }],
+                ]) {
+                    const expected = all.filter((labels) => {
+                        if (
+                            givens.length &&
+                            (labels[0] === labels[1]) !== (givens[0]!.state === "Joined")
+                        )
+                            return false;
+                        const sizes = labels.map((id) => labels.filter((n) => n === id).length);
+                        return (
+                            labels.every(
+                                (id, i) => !id || sizes[i] === min || sizes[i] === min + 1,
+                            ) &&
+                            puzzle.edges.every(
+                                ({ a, b }) => labels[a] === labels[b] || sizes[a] !== sizes[b],
+                            )
+                        );
+                    });
+                    const actual = [
+                        ...solutions(
+                            decodePuzzle({ ...input, rules: [...rules, range, rule], givens }),
+                        ),
+                    ];
+                    assert.deepEqual(
+                        actual.map((l) => l.join()).sort(),
+                        expected.map((l) => l.join()).sort(),
+                    );
+                }
+            }
+        }
+    }
+});
+
+test("six- and seven-cell regions tile the masked board uniquely even without area clues", () => {
+    const result = solve(decodePuzzle(alternating));
+    assert.equal(result.status, "unique");
+    const areas = new Map<number, number>();
+    for (const label of result.labels) if (label) areas.set(label, (areas.get(label) ?? 0) + 1);
+    assert.equal([...areas.values()].filter((n) => n === 6).length, 8);
+    assert.equal([...areas.values()].filter((n) => n === 7).length, 7);
+    assert.deepEqual(solve(decodePuzzle({ ...alternating, clues: [] })), result);
 });
