@@ -1,12 +1,24 @@
 import * as stylex from "@stylexjs/stylex";
 import { useSelector } from "@xstate/store-react";
-import { Plus, Minus, X, SlidersHorizontal, Shapes, RotateCcw } from "lucide-react";
-import { useRef, useState } from "react";
+import {
+    Plus,
+    Minus,
+    X,
+    SlidersHorizontal,
+    Shapes,
+    RotateCcw,
+    RotateCw,
+    FlipHorizontal2,
+    Eraser,
+    Trash2,
+} from "lucide-react";
+import { useMemo, useRef, useState } from "react";
 
-import type { Draft } from "./model.ts";
+import type { BoardSide, Draft } from "./model.ts";
 
 import { kinds } from "../rules/rose-window.ts";
-import { addShape } from "./model.ts";
+import { maskShapeKey } from "../shapes.ts";
+import { addShape, flipShape, rotateShape } from "./model.ts";
 import { roseLabels } from "./roses.ts";
 import { editorStore, hasGlobalRules } from "./store.ts";
 import { s } from "./styles.ts";
@@ -65,29 +77,102 @@ function Toggle({ label, on, click }: { label: string; on: boolean; click: () =>
     );
 }
 
+function MiniShape({ shape, size = 32 }: { shape: string[]; size?: number }) {
+    const scale = Math.max(3, shape[0]!.length, shape.length);
+    return (
+        <svg width={size} height={size} viewBox={`0 0 ${scale * 20} ${scale * 20}`} aria-hidden>
+            {shape.map((row, y) =>
+                Array.from(
+                    row,
+                    (c, x) =>
+                        c === "#" && (
+                            <rect
+                                key={x}
+                                x={(scale - row.length) * 10 + x * 20 + 1}
+                                y={(scale - shape.length) * 10 + y * 20 + 1}
+                                width={18}
+                                height={18}
+                                rx={3}
+                                fill="#b6a1ff"
+                            />
+                        ),
+                ),
+            )}
+        </svg>
+    );
+}
+
+function rowsToSet(rows: string[], columns: number): Set<number> {
+    return new Set(
+        rows.flatMap((row, y) =>
+            Array.from(row, (c, x) => (c === "#" ? y * columns + x : -1)).filter((i) => i >= 0),
+        ),
+    );
+}
+
+function setToTrimmedRows(cells: Set<number>, columns: number, height: number): string[] {
+    if (!cells.size) return [];
+    let minX = columns,
+        maxX = -1,
+        minY = height,
+        maxY = -1;
+    for (const i of cells) {
+        const x = i % columns;
+        const y = Math.floor(i / columns);
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+    }
+    return Array.from({ length: maxY - minY + 1 }, (_, dy) =>
+        Array.from({ length: maxX - minX + 1 }, (_, dx) =>
+            cells.has((minY + dy) * columns + (minX + dx)) ? "#" : ".",
+        ).join(""),
+    );
+}
+
 export function ShapeDialog({
     close,
     save,
     initial,
+    presets,
+    onDelete,
 }: {
     initial?: string[];
+    presets?: string[][];
+    onDelete?: (() => void) | undefined;
     close: () => void;
     save: (shape: string[]) => void;
 }) {
-    const columns = Math.max(7, initial?.[0]?.length ?? 0),
-        height = Math.max(7, initial?.length ?? 0);
-    const [cells, draw] = useState(
-            () =>
-                new Set(
-                    initial?.flatMap((row, y) =>
-                        Array.from(row, (c, x) => (c === "#" ? y * columns + x : -1)).filter(
-                            (i) => i >= 0,
-                        ),
-                    ),
-                ),
+    const columns = Math.max(
+            7,
+            initial?.[0]?.length ?? 0,
+            initial?.length ?? 0,
+            ...(presets?.map((p) => Math.max(p.length, p[0]?.length ?? 0)) ?? []),
         ),
+        height = columns;
+    const [cells, draw] = useState(() => rowsToSet(initial ?? [], columns)),
         [error, setError] = useState("");
     const pen = useRef<boolean | null>(null);
+
+    const uniquePresets = useMemo(() => {
+        if (!presets?.length) return [];
+        const seen = new Set<string>();
+        const list: string[][] = [];
+        for (const p of presets) {
+            if (!p.length) continue;
+            try {
+                const key = maskShapeKey(p);
+                if (seen.has(key)) continue;
+                seen.add(key);
+                list.push(p);
+            } catch {
+                // Skip invalid presets
+            }
+        }
+        return list;
+    }, [presets]);
+
     function paint(i: number) {
         if (pen.current === null) return;
         const on = pen.current;
@@ -99,6 +184,14 @@ export function ShapeDialog({
         });
         setError("");
     }
+
+    function applyTransform(fn: (rows: string[]) => string[]) {
+        const trimmed = setToTrimmedRows(cells, columns, height);
+        if (!trimmed.length) return;
+        draw(rowsToSet(fn(trimmed), columns));
+        setError("");
+    }
+
     return (
         <dialog
             ref={(el) => {
@@ -112,6 +205,41 @@ export function ShapeDialog({
                 <strong>{initial ? "繪製拼塊" : "繪製形狀"}</strong>
                 <button aria-label="關閉" {...stylex.props(s.button, s.icon)} onClick={close}>
                     <X size={18} />
+                </button>
+            </div>
+            <div {...stylex.props(s.dialogTools)}>
+                <button
+                    {...stylex.props(s.button)}
+                    disabled={!cells.size}
+                    aria-label="順時針旋轉"
+                    title="順時針旋轉 90°"
+                    onClick={() => applyTransform(rotateShape)}
+                >
+                    <RotateCw size={14} />
+                    旋轉
+                </button>
+                <button
+                    {...stylex.props(s.button)}
+                    disabled={!cells.size}
+                    aria-label="左右鏡射"
+                    title="左右鏡射"
+                    onClick={() => applyTransform(flipShape)}
+                >
+                    <FlipHorizontal2 size={14} />
+                    鏡射
+                </button>
+                <button
+                    {...stylex.props(s.button)}
+                    disabled={!cells.size}
+                    aria-label="清空畫布"
+                    title="清空畫布"
+                    onClick={() => {
+                        draw(new Set());
+                        setError("");
+                    }}
+                >
+                    <Eraser size={14} />
+                    清空
                 </button>
             </div>
             <div
@@ -148,9 +276,45 @@ export function ShapeDialog({
                     />
                 ))}
             </div>
+            {uniquePresets.length > 0 && (
+                <div {...stylex.props(s.presetSection)}>
+                    <span {...stylex.props(s.small)}>快速套用</span>
+                    <div {...stylex.props(s.presetRow)}>
+                        {uniquePresets.map((preset, i) => (
+                            <button
+                                key={i}
+                                {...stylex.props(s.button, s.presetBtn)}
+                                aria-label={"套用形狀 " + (i + 1)}
+                                title="點擊套用此形狀"
+                                onClick={() => {
+                                    draw(rowsToSet(preset, columns));
+                                    setError("");
+                                }}
+                            >
+                                <MiniShape shape={preset} size={30} />
+                            </button>
+                        ))}
+                    </div>
+                </div>
+            )}
             {error && <p {...stylex.props(s.error)}>{error}</p>}
-            <div {...stylex.props(s.row, s.between)}>
-                <span {...stylex.props(s.small)}>面積 {cells.size} 格</span>
+            <div {...stylex.props(s.row, s.between)} style={{ marginTop: 14 }}>
+                <div {...stylex.props(s.row)}>
+                    <span {...stylex.props(s.small)}>面積 {cells.size} 格</span>
+                    {onDelete && (
+                        <button
+                            {...stylex.props(s.button, s.danger)}
+                            aria-label="刪除此拼塊"
+                            onClick={() => {
+                                onDelete();
+                                close();
+                            }}
+                        >
+                            <Trash2 size={14} />
+                            刪除
+                        </button>
+                    )}
+                </div>
                 <button
                     {...stylex.props(s.button, s.primary)}
                     onClick={() => {
@@ -181,6 +345,13 @@ const defaults: Record<string, Draft["limit"]> = {
     min: { _tag: "RegionRange", min: 2 },
     max: { _tag: "RegionRange", max: 5 },
 };
+
+const sideLabels: readonly [BoardSide, string][] = [
+    ["top", "上側"],
+    ["bottom", "下側"],
+    ["left", "左側"],
+    ["right", "右側"],
+];
 
 export function Settings() {
     const open = useSelector(editorStore, (snap) => snap.context.settingsOpen);
@@ -233,6 +404,46 @@ export function Settings() {
                             value={h}
                             set={(height) => editorStore.trigger.resizeBoard({ width: w, height })}
                         />
+                    </div>
+                    <span {...stylex.props(s.small)}>四邊增減行列</span>
+                    <div {...stylex.props(s.sideGrid)}>
+                        {sideLabels.map(([side, label]) => {
+                            const canShrink = side === "top" || side === "bottom" ? h > 1 : w > 1;
+                            return (
+                                <div key={side} {...stylex.props(s.sideRow)}>
+                                    <span>{label}</span>
+                                    <div {...stylex.props(s.sideBtns)}>
+                                        <button
+                                            {...stylex.props(s.button, s.sideBtn)}
+                                            disabled={!canShrink}
+                                            aria-label={"減少" + label}
+                                            title={"移除" + label + "一行"}
+                                            onClick={() =>
+                                                editorStore.trigger.expandBoardSide({
+                                                    side,
+                                                    delta: -1,
+                                                })
+                                            }
+                                        >
+                                            <Minus size={13} />
+                                        </button>
+                                        <button
+                                            {...stylex.props(s.button, s.sideBtn)}
+                                            aria-label={"增加" + label}
+                                            title={"在" + label + "新增一行"}
+                                            onClick={() =>
+                                                editorStore.trigger.expandBoardSide({
+                                                    side,
+                                                    delta: 1,
+                                                })
+                                            }
+                                        >
+                                            <Plus size={13} />
+                                        </button>
+                                    </div>
+                                </div>
+                            );
+                        })}
                     </div>
                     <div {...stylex.props(s.row, s.between, s.small)}>
                         <span>有效格數</span>
@@ -365,7 +576,9 @@ export function Settings() {
                         <Toggle
                             label="差異化"
                             on={d.differentiation}
-                            click={() => editorStore.trigger.toggleRule({ rule: "differentiation" })}
+                            click={() =>
+                                editorStore.trigger.toggleRule({ rule: "differentiation" })
+                            }
                         />
                     </div>
                     <div {...stylex.props(s.small)}>共邊的區域必須面積不同</div>
@@ -392,56 +605,22 @@ export function Settings() {
                     {d.pool && (
                         <>
                             <div {...stylex.props(s.shapes)}>
-                                {d.shapes.map((shape, i) => {
-                                    const scale = Math.max(3, shape[0]!.length, shape.length);
-                                    return (
-                                        <div key={i} {...stylex.props(s.shape)}>
-                                            <button
-                                                {...stylex.props(s.button, s.icon, s.remove)}
-                                                aria-label={"移除形狀 " + (i + 1)}
-                                                onClick={() =>
-                                                    editorStore.trigger.removePoolShape({
-                                                        index: i,
-                                                    })
-                                                }
-                                            >
-                                                <X size={14} />
-                                            </button>
-                                            <svg
-                                                width={52}
-                                                height={52}
-                                                viewBox={`0 0 ${scale * 20} ${scale * 20}`}
-                                            >
-                                                {shape.map((row, y) =>
-                                                    Array.from(
-                                                        row,
-                                                        (c, x) =>
-                                                            c === "#" && (
-                                                                <rect
-                                                                    key={x}
-                                                                    x={
-                                                                        (scale - row.length) * 10 +
-                                                                        x * 20 +
-                                                                        1
-                                                                    }
-                                                                    y={
-                                                                        (scale - shape.length) *
-                                                                            10 +
-                                                                        y * 20 +
-                                                                        1
-                                                                    }
-                                                                    width={18}
-                                                                    height={18}
-                                                                    rx={3}
-                                                                    fill="#b6a1ff"
-                                                                />
-                                                            ),
-                                                    ),
-                                                )}
-                                            </svg>
-                                        </div>
-                                    );
-                                })}
+                                {d.shapes.map((shape, i) => (
+                                    <div key={i} {...stylex.props(s.shape)}>
+                                        <button
+                                            {...stylex.props(s.button, s.icon, s.remove)}
+                                            aria-label={"移除形狀 " + (i + 1)}
+                                            onClick={() =>
+                                                editorStore.trigger.removePoolShape({
+                                                    index: i,
+                                                })
+                                            }
+                                        >
+                                            <X size={14} />
+                                        </button>
+                                        <MiniShape shape={shape} size={52} />
+                                    </div>
+                                ))}
                             </div>
                             <button
                                 {...stylex.props(s.button, s.add)}

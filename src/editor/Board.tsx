@@ -1,6 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
 import { useSelector } from "@xstate/store-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import type { RoseKind } from "../rules/rose-window.ts";
 
@@ -83,28 +83,127 @@ export function RoseIcon({ kind, size = 21 }: { kind: RoseKind; size?: number })
     );
 }
 
+interface DragState {
+    on: boolean;
+    erase: boolean;
+    seen: Set<string>;
+    edgeAxis: "h" | "v" | null;
+    edgeLine: number;
+    shiftLock: boolean;
+}
+
+interface PanState {
+    startClientX: number;
+    startClientY: number;
+    startPanX: number;
+    startPanY: number;
+    scaleX: number;
+    scaleY: number;
+}
+
 export function Board() {
     const draft = useSelector(editorStore, (snap) => snap.context.draft);
     const pattern = useSelector(editorStore, (snap) => snap.context.pattern);
+    const lastPiece = useSelector(editorStore, (snap) => snap.context.lastPiece);
     const areaValue = useSelector(editorStore, (snap) => snap.context.areaValue);
     const selectedArea = useSelector(editorStore, (snap) => getActiveAreaCell(snap.context));
     const tool = useSelector(editorStore, (snap) => snap.context.tool);
     const labels = useSelector(editorStore, (snap) => snap.context.answer?.labels);
+    const view = useSelector(editorStore, (snap) => snap.context.view);
 
     const { rows, marks } = draft;
     const w = rows[0]!.length;
     const h = rows.length;
     const [editing, edit] = useState<string | null>(null);
     const [hover, setHover] = useState("");
-    const drag = useRef<{ on: boolean; erase: boolean; seen: Set<string> } | null>(null);
+    const [spaceHeld, setSpaceHeld] = useState(false);
+    const [isPanning, setIsPanning] = useState(false);
+    const drag = useRef<DragState | null>(null);
+    const pan = useRef<PanState | null>(null);
+
+    useEffect(() => {
+        const onKeyDown = (e: KeyboardEvent) => {
+            if (e.code !== "Space" || e.repeat || document.querySelector("dialog[open]")) return;
+            const target = e.target as HTMLElement | null;
+            if (
+                target &&
+                (target.tagName === "INPUT" ||
+                    target.tagName === "TEXTAREA" ||
+                    target.tagName === "SELECT" ||
+                    target.tagName === "BUTTON" ||
+                    target.isContentEditable)
+            )
+                return;
+            e.preventDefault();
+            setSpaceHeld(true);
+        };
+        const onKeyUp = (e: KeyboardEvent) => {
+            if (e.code === "Space") setSpaceHeld(false);
+        };
+        const onBlur = () => {
+            setSpaceHeld(false);
+            setIsPanning(false);
+            pan.current = null;
+        };
+        window.addEventListener("keydown", onKeyDown);
+        window.addEventListener("keyup", onKeyUp);
+        window.addEventListener("blur", onBlur);
+        return () => {
+            window.removeEventListener("keydown", onKeyDown);
+            window.removeEventListener("keyup", onKeyUp);
+            window.removeEventListener("blur", onBlur);
+        };
+    }, []);
+
     const cells = [],
         edges: React.ReactNode[] = [],
         symbols: React.ReactNode[] = [],
         ticks = [];
     const active = (x: number, y: number) => rows[y]?.[x] === "#";
+    const erasing = tool === "erase" || Boolean(drag.current?.erase);
+
+    const baseX = -43;
+    const baseY = -43;
+    const baseW = w * 80 + 78;
+    const baseH = h * 80 + 78;
+    const vw = baseW / view.zoom;
+    const vh = baseH / view.zoom;
+    const vx = baseX + (baseW - vw) / 2 - view.panX;
+    const vy = baseY + (baseH - vh) / 2 - view.panY;
 
     function point(event: React.PointerEvent<SVGSVGElement>, start: boolean) {
-        if (labels || !event.isPrimary) return;
+        if (!event.isPrimary) return;
+
+        if (start && (event.button === 1 || (spaceHeld && event.button === 0))) {
+            const matrix = event.currentTarget.getScreenCTM();
+            if (!matrix) return;
+            event.preventDefault();
+            event.currentTarget.setPointerCapture(event.pointerId);
+            pan.current = {
+                startClientX: event.clientX,
+                startClientY: event.clientY,
+                startPanX: view.panX,
+                startPanY: view.panY,
+                scaleX: 1 / matrix.a,
+                scaleY: 1 / matrix.d,
+            };
+            setIsPanning(true);
+            return;
+        }
+        if (pan.current) {
+            const dx = (event.clientX - pan.current.startClientX) * pan.current.scaleX;
+            const dy = (event.clientY - pan.current.startClientY) * pan.current.scaleY;
+            editorStore.trigger.setView({
+                view: {
+                    zoom: view.zoom,
+                    panX: pan.current.startPanX + dx,
+                    panY: pan.current.startPanY + dy,
+                },
+            });
+            return;
+        }
+
+        if (labels) return;
         const matrix = event.currentTarget.getScreenCTM();
         if (!matrix) return;
         const p = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse());
@@ -112,22 +211,75 @@ export function Board() {
             v = p.y / 80,
             x = Math.floor(u),
             y = Math.floor(v);
-        if (start) {
-            event.currentTarget.setPointerCapture(event.pointerId);
-            drag.current = {
-                on: !active(x, y),
-                erase: event.button === 2 || tool === "erase",
-                seen: new Set(),
-            };
-        }
-        const stroke = drag.current;
+
         if (x < 0 || y < 0 || x >= w || y >= h) {
             setHover("");
+            editorStore.trigger.setHoveredCell({ location: null });
+            if (start) {
+                event.currentTarget.setPointerCapture(event.pointerId);
+                drag.current = {
+                    on: true,
+                    erase: event.button === 2 || tool === "erase",
+                    seen: new Set(),
+                    edgeAxis: null,
+                    edgeLine: 0,
+                    shiftLock: event.shiftKey,
+                };
+            }
             return;
         }
-        const cell = tool === "cell" && !stroke?.erase;
+
+        const location = `${x},${y}`;
+        editorStore.trigger.setHoveredCell({ location: active(x, y) ? location : null });
+
         const rose = isRose(tool);
         const center = Math.max(Math.abs(u - x - 0.5), Math.abs(v - y - 0.5)) < 0.31;
+        const rightClick = event.button === 2;
+        const fx = Math.abs(u - Math.round(u));
+        const fy = Math.abs(v - Math.round(v));
+        let down = fx > fy;
+
+        if (start) {
+            event.currentTarget.setPointerCapture(event.pointerId);
+            let erase = rightClick || tool === "erase";
+            if (!erase && event.button === 0) {
+                if (rose && active(x, y) && draft.roses[location] === tool) {
+                    erase = true;
+                } else if (
+                    tool === "palisade" &&
+                    active(x, y) &&
+                    draft.fences[location] === pattern
+                ) {
+                    erase = true;
+                } else if (
+                    tool === "Separated" ||
+                    tool === "Joined" ||
+                    tool === "Twins" ||
+                    tool === "AntiTwins"
+                ) {
+                    const a0 = down ? x : Math.round(u) - 1;
+                    const b0 = down ? Math.round(v) - 1 : y;
+                    if (draft.marks[id(a0, b0, down)] === tool) erase = true;
+                }
+            }
+            const isEdgeStart =
+                !erase &&
+                (tool === "Separated" ||
+                    tool === "Joined" ||
+                    tool === "Twins" ||
+                    tool === "AntiTwins");
+            drag.current = {
+                on: !active(x, y),
+                erase,
+                seen: new Set(),
+                edgeAxis: isEdgeStart ? (down ? "h" : "v") : null,
+                edgeLine: isEdgeStart ? (down ? Math.round(v) : Math.round(u)) : 0,
+                shiftLock: event.shiftKey,
+            };
+        }
+
+        const stroke = drag.current;
+        const cell = tool === "cell" && !stroke?.erase;
         const symbol =
             stroke?.erase || tool === "erase"
                 ? center
@@ -136,9 +288,31 @@ export function Board() {
             setHover("");
             return;
         }
-        const down = Math.abs(u - Math.round(u)) > Math.abs(v - Math.round(v));
-        const a = down ? x : Math.round(u) - 1,
-            b = down ? Math.round(v) - 1 : y;
+
+        let a = down ? x : Math.round(u) - 1;
+        let b = down ? Math.round(v) - 1 : y;
+
+        // Vertex deadzone & soft rail / Shift axis lock while dragging edges
+        if (stroke && !start && !cell && !symbol) {
+            const nearVertex = fx < 0.2 && fy < 0.2;
+            if (stroke.edgeAxis) {
+                const lockedDown = stroke.edgeAxis === "h";
+                const dist = lockedDown
+                    ? Math.abs(v - stroke.edgeLine)
+                    : Math.abs(u - stroke.edgeLine);
+                if (stroke.shiftLock || event.shiftKey || (nearVertex && dist < 0.42)) {
+                    down = lockedDown;
+                    a = down ? x : stroke.edgeLine - 1;
+                    b = down ? stroke.edgeLine - 1 : y;
+                } else if (dist >= 0.42) {
+                    stroke.edgeAxis = down ? "h" : "v";
+                    stroke.edgeLine = down ? Math.round(v) : Math.round(u);
+                }
+            } else if (nearVertex) {
+                return;
+            }
+        }
+
         if (!cell && !symbol && (!active(a, b) || !active(a + Number(!down), b + Number(down)))) {
             setHover("");
             return;
@@ -149,11 +323,14 @@ export function Board() {
         const first = !stroke.seen.size;
         stroke.seen.add(key);
         if (symbol) {
-            const location = [x, y].join(",");
             if (tool === "piece" && !stroke.erase) {
                 if (start) {
                     drag.current = null;
-                    edit(location);
+                    if (event.shiftKey && lastPiece) {
+                        editorStore.trigger.setPiece({ location, shape: lastPiece });
+                    } else {
+                        edit(location);
+                    }
                 }
                 return;
             }
@@ -176,23 +353,29 @@ export function Board() {
             Y = (y + 1) * 80;
         const i = y * w + x,
             lit = hover === key && !labels;
+        const eraseLit = lit && erasing;
+        const eraseHasTarget = eraseLit && !!mark;
         const joined = labels ? labels[i] === labels[i + (down ? w : 1)] : mark === "Joined";
         const hard = outer || (!joined && (!!mark || !!labels));
-        const color = lit
-            ? "#c1aaff"
-            : outer
-              ? "#b1b9d0"
-              : labels
-                ? "#151826"
-                : mark === "Twins"
-                  ? "#70e3d3"
-                  : mark === "AntiTwins"
-                    ? "#ffac78"
-                    : hard
-                      ? "#f7f6ff"
-                      : joined
-                        ? "#a793fc"
-                        : "#78819c";
+        const color = eraseHasTarget
+            ? "#ff7b72"
+            : eraseLit
+              ? "#8e97b3"
+              : lit
+                ? "#c1aaff"
+                : outer
+                  ? "#b1b9d0"
+                  : labels
+                    ? "#151826"
+                    : mark === "Twins"
+                      ? "#70e3d3"
+                      : mark === "AntiTwins"
+                        ? "#ffac78"
+                        : hard
+                          ? "#f7f6ff"
+                          : joined
+                            ? "#a793fc"
+                            : "#78819c";
         const cx = X - (down ? 40 : 0),
             cy = Y - (down ? 0 : 40);
         edges.push(
@@ -204,17 +387,41 @@ export function Board() {
                 y2={Y}
                 stroke={color}
                 strokeLinecap="round"
-                strokeWidth={lit ? 6 : outer ? 3 : hard ? 4 : joined ? 0 : 1.6}
-                strokeDasharray={hard || lit ? undefined : "5 6"}
+                strokeWidth={
+                    eraseHasTarget
+                        ? 6
+                        : eraseLit
+                          ? 2.5
+                          : lit
+                            ? 6
+                            : outer
+                              ? 3
+                              : hard
+                                ? 4
+                                : joined
+                                  ? 0
+                                  : 1.6
+                }
+                strokeDasharray={hard || (lit && !eraseLit) || eraseHasTarget ? undefined : "5 6"}
             />,
         );
         if (mark === "Twins" || mark === "AntiTwins")
             symbols.push(
-                <g key={key} transform={`translate(${cx - 17} ${cy - 17})`}>
+                <g
+                    key={key}
+                    transform={`translate(${cx - 17} ${cy - 17})`}
+                    opacity={eraseHasTarget ? 0.35 : undefined}
+                >
                     <SymbolIcon same={mark === "Twins"} size={34} />
                 </g>,
             );
-        if (lit && !outer && (tool === "Twins" || tool === "AntiTwins") && mark !== tool)
+        if (
+            lit &&
+            !erasing &&
+            !outer &&
+            (tool === "Twins" || tool === "AntiTwins") &&
+            mark !== tool
+        )
             symbols.push(
                 <g
                     key={"preview-" + key}
@@ -231,9 +438,10 @@ export function Board() {
                     key={key}
                     d="M-9 0H9"
                     transform={`translate(${cx} ${cy}) rotate(${down ? 90 : 0})`}
-                    stroke="#b6a6ff"
+                    stroke={eraseHasTarget ? "#ff7b72" : "#b6a6ff"}
                     strokeWidth={5}
                     strokeLinecap="round"
+                    opacity={eraseHasTarget ? 0.5 : undefined}
                 />,
             );
     }
@@ -257,6 +465,12 @@ export function Board() {
                 lit = !labels && hover === x + ":" + y;
             const location = [x, y].join(",");
             const area = draft.areas[location];
+            const fence = draft.fences[location];
+            const shape = draft.pieces[location];
+            const kind = draft.roses[location];
+            const hasCellSymbol = Boolean(area || fence || shape || kind);
+            const eraseCellTarget = lit && erasing && hasCellSymbol;
+
             if (area)
                 symbols.push(
                     <text
@@ -272,11 +486,12 @@ export function Board() {
                         strokeWidth="5"
                         strokeLinejoin="round"
                         fill="#fff9e8"
+                        opacity={eraseCellTarget ? 0.35 : undefined}
                     >
                         {area}
                     </text>,
                 );
-            if (lit && on && tool === "area" && area !== areaValue)
+            if (lit && !erasing && on && tool === "area" && area !== areaValue)
                 symbols.push(
                     <text
                         key={"preview-area" + i}
@@ -313,18 +528,34 @@ export function Board() {
                         pointerEvents="none"
                     />,
                 );
-            const fence = draft.fences[location];
+            if (eraseCellTarget)
+                symbols.push(
+                    <rect
+                        key={"erase-cell" + i}
+                        x={x * 80 + 5}
+                        y={y * 80 + 5}
+                        width={70}
+                        height={70}
+                        rx={10}
+                        fill="rgba(255, 123, 114, 0.14)"
+                        stroke="#ff7b72"
+                        strokeWidth={2.5}
+                        strokeDasharray="6 4"
+                        pointerEvents="none"
+                    />,
+                );
             if (fence)
                 symbols.push(
                     <g
                         key={"fence" + i}
                         aria-label={"圍欄：" + names[fence]}
                         transform={`translate(${x * 80 + 14} ${y * 80 + 14})`}
+                        opacity={eraseCellTarget ? 0.35 : undefined}
                     >
                         <FenceIcon pattern={fence} size={52} />
                     </g>,
                 );
-            if (lit && on && tool === "palisade" && fence !== pattern)
+            if (lit && !erasing && on && tool === "palisade" && fence !== pattern)
                 symbols.push(
                     <g
                         key={"preview-fence" + i}
@@ -335,7 +566,6 @@ export function Board() {
                         <FenceIcon pattern={pattern} size={52} />
                     </g>,
                 );
-            const shape = draft.pieces[location];
             if (shape) {
                 const scale = 48 / Math.max(2, shape.length, shape[0]!.length);
                 symbols.push(
@@ -343,6 +573,7 @@ export function Board() {
                         key={"piece" + i}
                         aria-label="拼塊"
                         transform={`translate(${x * 80 + 40 - (scale * shape[0]!.length) / 2} ${y * 80 + 40 - (scale * shape.length) / 2}) scale(${scale})`}
+                        opacity={eraseCellTarget ? 0.35 : undefined}
                     >
                         {shape.map((row, j) =>
                             Array.from(
@@ -366,14 +597,17 @@ export function Board() {
                     </g>,
                 );
             }
-            const kind = draft.roses[location];
             if (kind)
                 symbols.push(
-                    <g key={"rose" + i} transform={`translate(${x * 80 + 20},${y * 80 + 20})`}>
+                    <g
+                        key={"rose" + i}
+                        transform={`translate(${x * 80 + 20},${y * 80 + 20})`}
+                        opacity={eraseCellTarget ? 0.35 : undefined}
+                    >
                         <RoseIcon kind={kind} size={40} />
                     </g>,
                 );
-            if (lit && on && isRose(tool) && kind !== tool)
+            if (lit && !erasing && on && isRose(tool) && kind !== tool)
                 symbols.push(
                     <g
                         key={"preview-rose" + i}
@@ -390,7 +624,7 @@ export function Board() {
                         width="80"
                         height="80"
                         fill={
-                            lit
+                            lit && !erasing
                                 ? "#665499"
                                 : !on
                                   ? "transparent"
@@ -421,18 +655,33 @@ export function Board() {
         }
     }
 
+    const endGesture = () => {
+        drag.current = null;
+        if (pan.current) {
+            pan.current = null;
+            setIsPanning(false);
+        }
+    };
+
     return (
         <>
             <svg
-                {...stylex.props(s.svg)}
+                {...stylex.props(
+                    s.svg,
+                    isPanning ? s.svgGrabbing : spaceHeld ? s.svgGrab : undefined,
+                )}
+                data-board-svg="true"
                 aria-label="盤面"
-                viewBox={`-43 -43 ${w * 80 + 78} ${h * 80 + 78}`}
+                viewBox={`${vx} ${vy} ${vw} ${vh}`}
                 onContextMenu={(e) => e.preventDefault()}
                 onPointerDown={(e) => point(e, true)}
                 onPointerMove={(e) => point(e, false)}
-                onPointerLeave={() => setHover("")}
-                onLostPointerCapture={() => (drag.current = null)}
-                onPointerUp={() => (drag.current = null)}
+                onPointerLeave={() => {
+                    setHover("");
+                    editorStore.trigger.setHoveredCell({ location: null });
+                }}
+                onLostPointerCapture={endGesture}
+                onPointerUp={endGesture}
             >
                 <defs>
                     <linearGradient id="glass" x2="1" y2="1">
@@ -450,7 +699,13 @@ export function Board() {
             {editing && (
                 <ShapeDialog
                     initial={draft.pieces[editing] ?? []}
+                    presets={[...(lastPiece ? [lastPiece] : []), ...draft.shapes]}
                     close={() => edit(null)}
+                    onDelete={
+                        draft.pieces[editing]
+                            ? () => editorStore.trigger.deletePiece({ location: editing })
+                            : undefined
+                    }
                     save={(rows) => {
                         const shape = addShape([], rows)[0]!;
                         editorStore.trigger.setPiece({ location: editing, shape });

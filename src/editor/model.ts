@@ -5,10 +5,14 @@ import { maskShapeKey } from "../shapes.ts";
 
 export type Mark = "Twins" | "AntiTwins" | "Joined" | "Separated";
 export type Tool = RoseKind | Mark | "palisade" | "area" | "piece" | "cell" | "erase";
+export type BoardSide = "top" | "bottom" | "left" | "right";
+export const lineTools = ["Separated", "Joined"] as const;
 export const boundaryTools = ["Twins", "AntiTwins"] as const;
 
 export function canCycleTool(tool: Tool): boolean {
     return (
+        tool === "Separated" ||
+        tool === "Joined" ||
         tool === "Twins" ||
         tool === "AntiTwins" ||
         tool === "palisade" ||
@@ -21,6 +25,13 @@ export function cycleToolVariant(
     pattern: Pattern,
     step: 1 | -1,
 ): { tool: Tool; pattern: Pattern } | null {
+    if (tool === "Separated" || tool === "Joined") {
+        const index = lineTools.indexOf(tool);
+        return {
+            tool: lineTools[(index + step + lineTools.length) % lineTools.length]!,
+            pattern,
+        };
+    }
     if (tool === "Twins" || tool === "AntiTwins") {
         const index = boundaryTools.indexOf(tool);
         return {
@@ -84,6 +95,20 @@ export function moveActiveCell(
     }
     return null;
 }
+
+export function rotateShape(rows: string[]): string[] {
+    if (!rows.length) return [];
+    const h = rows.length;
+    const w = rows[0]!.length;
+    return Array.from({ length: w }, (_, x) =>
+        Array.from({ length: h }, (_, y) => rows[h - 1 - y]![x]!).join(""),
+    );
+}
+
+export function flipShape(rows: string[]): string[] {
+    return rows.map((r) => Array.from(r).reverse().join(""));
+}
+
 export interface Draft {
     areas: Record<string, number>;
     fences: Record<string, Pattern>;
@@ -103,11 +128,14 @@ export interface Draft {
         | { _tag: "RegionSize"; size: number }
         | { _tag: "RegionRange"; min?: number; max?: number };
 }
+
 export const id = (x: number, y: number, down: boolean) => [x, y, Number(down)].join(",");
+
 export function position(key: string) {
     const [x, y, d] = key.split(",").map(Number) as [number, number, number];
     return { x, y, down: !!d };
 }
+
 export function resize(
     d: Draft,
     w: number,
@@ -136,6 +164,64 @@ export function resize(
     const pieces = Object.fromEntries(Object.entries(d.pieces).filter(inside));
     const roses = Object.fromEntries(Object.entries(d.roses).filter(inside));
     return { ...d, rows, marks, roses, pieces, fences, areas };
+}
+
+export function expandSide(d: Draft, side: BoardSide, delta: 1 | -1): Draft {
+    const w = d.rows[0]!.length;
+    const h = d.rows.length;
+    if (side === "right") return resize(d, w + delta, h);
+    if (side === "bottom") return resize(d, w, h + delta);
+
+    const nextW = side === "left" ? w + delta : w;
+    const nextH = side === "top" ? h + delta : h;
+    if (nextW < 1 || nextH < 1 || nextW * nextH > 4096) return d;
+
+    const dx = side === "left" ? delta : 0;
+    const dy = side === "top" ? delta : 0;
+    const rows =
+        side === "top"
+            ? delta === 1
+                ? ["#".repeat(w), ...d.rows]
+                : d.rows.slice(1)
+            : delta === 1
+              ? d.rows.map((r) => "#" + r)
+              : d.rows.map((r) => r.slice(1));
+
+    const shiftCells = <T>(record: Record<string, T>): Record<string, T> => {
+        const out: Record<string, T> = {};
+        for (const [key, value] of Object.entries(record)) {
+            const { x, y } = position(key);
+            const nx = x + dx;
+            const ny = y + dy;
+            if (rows[ny]?.[nx] === "#") out[`${nx},${ny}`] = value;
+        }
+        return out;
+    };
+
+    const marks: Draft["marks"] = {};
+    for (const [key, mark] of Object.entries(d.marks)) {
+        const { x, y, down } = position(key);
+        const nx = x + dx;
+        const ny = y + dy;
+        if (
+            nx >= 0 &&
+            ny >= 0 &&
+            rows[ny]?.[nx] === "#" &&
+            rows[ny + Number(down)]?.[nx + Number(!down)] === "#"
+        ) {
+            marks[id(nx, ny, down)] = mark;
+        }
+    }
+
+    return {
+        ...d,
+        rows,
+        marks,
+        areas: shiftCells(d.areas),
+        fences: shiftCells(d.fences),
+        pieces: shiftCells(d.pieces),
+        roses: shiftCells(d.roses),
+    };
 }
 
 export function toJSON(d: Draft) {
@@ -234,6 +320,7 @@ export function fromJSON(input: unknown): Draft {
         limit: fixed ?? range ?? null,
     };
 }
+
 export function addShape(shapes: string[][], rows: string[]) {
     const filled = rows.flatMap((r, y) =>
         Array.from(r, (v, x) => ({ v, x, y })).filter((c) => c.v === "#"),

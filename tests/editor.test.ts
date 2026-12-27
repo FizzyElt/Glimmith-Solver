@@ -7,9 +7,12 @@ import {
     appendAreaDigit,
     canCycleTool,
     cycleToolVariant,
+    expandSide,
+    flipShape,
     fromJSON,
     moveActiveCell,
     resize,
+    rotateShape,
     stepAreaValue,
     toJSON,
 } from "../src/editor/model.ts";
@@ -49,15 +52,26 @@ test("shape drawing trims padding and rejects empty, disconnected and equivalent
         assert.throws(() => addShape(pool, rows));
 });
 
-test("tool variant cycling wraps across boundary symbols, rose windows and palisade patterns", () => {
+test("tool variant cycling wraps across line, boundary, rose window and palisade tools", () => {
+    assert.equal(canCycleTool("Separated"), true);
+    assert.equal(canCycleTool("Joined"), true);
     assert.equal(canCycleTool("Twins"), true);
     assert.equal(canCycleTool("AntiTwins"), true);
     assert.equal(canCycleTool("red"), true);
     assert.equal(canCycleTool("palisade"), true);
-    for (const tool of ["cell", "Separated", "Joined", "area", "piece", "erase"] as const) {
+    for (const tool of ["cell", "area", "piece", "erase"] as const) {
         assert.equal(canCycleTool(tool), false);
         assert.equal(cycleToolVariant(tool, "corner", 1), null);
     }
+
+    assert.deepEqual(cycleToolVariant("Separated", "corner", 1), {
+        tool: "Joined",
+        pattern: "corner",
+    });
+    assert.deepEqual(cycleToolVariant("Joined", "corner", -1), {
+        tool: "Separated",
+        pattern: "corner",
+    });
 
     assert.deepEqual(cycleToolVariant("Twins", "corner", 1), {
         tool: "AntiTwins",
@@ -156,4 +170,57 @@ test("editor store manages tools, mutations, history and settings drawer cleanly
     store.trigger.undo();
     assert.equal(store.get().context.draft.mismatch, true);
     assert.equal(store.get().context.draft.rectangle, "Rectangle");
+});
+
+test("expandSide shifts coordinates on top/left and rotateShape/flipShape transform shapes", () => {
+    const d = fromJSON({
+        version: 1,
+        board: { width: 2, height: 2 },
+        rules: [{ _tag: "RoseWindow", symbols: [{ cell: [0, 0], kind: "red" }] }],
+        clues: [{ _tag: "Area", cell: [1, 1], size: 4 }],
+        givens: [{ cell: [0, 0], direction: "Right", state: "Separated" }],
+    });
+
+    const addedTop = expandSide(d, "top", 1);
+    assert.equal(addedTop.rows.length, 3);
+    assert.equal(addedTop.roses["0,1"], "red");
+    assert.equal(addedTop.areas["1,2"], 4);
+    assert.equal(addedTop.marks["0,1,0"], "Separated");
+
+    const addedLeft = expandSide(addedTop, "left", 1);
+    assert.equal(addedLeft.rows[0]!.length, 3);
+    assert.equal(addedLeft.roses["1,1"], "red");
+    assert.equal(addedLeft.areas["2,2"], 4);
+    assert.equal(addedLeft.marks["1,1,0"], "Separated");
+
+    const shrunkTop = expandSide(addedLeft, "top", -1);
+    assert.equal(shrunkTop.rows.length, 2);
+    assert.equal(shrunkTop.roses["1,0"], "red");
+    assert.equal(shrunkTop.areas["2,1"], 4);
+
+    assert.deepEqual(rotateShape(["##.", ".##"]), [".#", "##", "#."]);
+    assert.deepEqual(flipShape(["##.", ".##"]), [".##", "##."]);
+});
+
+test("hover-to-type area digits and piece memory/deletion work in editor store", () => {
+    const store = createEditorStore(
+        fromJSON({
+            version: 1,
+            board: { width: 3, height: 2 },
+            rules: [],
+            clues: [],
+            givens: [],
+        }),
+    );
+
+    store.trigger.selectTool({ tool: "area" });
+    store.trigger.setHoveredCell({ location: "2,1" });
+    store.trigger.typeAreaDigit({ digit: "7", now: 100 });
+    assert.equal(store.get().context.draft.areas["2,1"], 7);
+    assert.equal(store.get().context.selectedArea, "2,1");
+
+    store.trigger.setPiece({ location: "0,0", shape: ["##", "#."] });
+    assert.deepEqual(store.get().context.lastPiece, ["##", "#."]);
+    store.trigger.deletePiece({ location: "0,0" });
+    assert.equal(store.get().context.draft.pieces["0,0"], undefined);
 });

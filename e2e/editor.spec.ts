@@ -117,6 +117,7 @@ test("draw, erase and solve a rose window", async ({ page }) => {
     await click("橡皮擦");
     await point().then(({ x, y }) => page.mouse.click(x, y));
     await expect(board.locator('svg[width="40"]')).toHaveCount(5);
+    await click("窗花");
     await click("紅圓窗");
     await point().then(({ x, y }) => page.mouse.click(x, y));
     await click("求解");
@@ -128,6 +129,7 @@ test("place all five rose window kinds and solve", async ({ page }) => {
     await page.goto("/");
     const click = (name: string) => page.getByRole("button", { name, exact: true }).click();
     await click("新盤面");
+    await click("窗花");
     const board = page.getByLabel("盤面", { exact: true });
     for (const [i, name] of ["紅圓窗", "藍方窗", "黃三角窗", "綠菱窗", "紫六角窗"].entries()) {
         await click(name);
@@ -351,7 +353,8 @@ test("cycle boundary symbols, rose windows and palisade patterns with wheel and 
     await page.mouse.wheel(0, -100);
     await expect(button("雙生")).toHaveAttribute("aria-pressed", "true");
 
-    await button("紅圓窗").click();
+    await button("窗花").click();
+    await expect(button("紅圓窗")).toHaveAttribute("aria-pressed", "true");
     await board.hover();
     await page.mouse.wheel(0, 100);
     await expect(button("藍方窗")).toHaveAttribute("aria-pressed", "true");
@@ -420,4 +423,97 @@ test("enable and clear differentiation, then load and solve the example", async 
     await expect(toggle).toBeChecked();
     await page.getByRole("button", { name: "求解" }).click();
     await expect(page.getByRole("status")).toContainText("唯一解");
+});
+
+test("keyboard shortcuts, hover-to-type area, click-to-toggle, samples menu and persistence", async ({
+    page,
+}) => {
+    await page.goto("/");
+    const board = page.getByLabel("盤面", { exact: true });
+    const status = page.getByRole("status");
+    const spot = (x: number, y: number) =>
+        board.evaluate(
+            (el, [cx, cy]: [number, number]) => {
+                const pt = new DOMPoint(cx * 80, cy * 80).matrixTransform(
+                    (el as SVGSVGElement).getScreenCTM()!,
+                );
+                return { x: pt.x, y: pt.y };
+            },
+            [x, y] as [number, number],
+        );
+
+    // Ctrl+Enter solves and Escape returns to editing
+    await page.keyboard.press("Control+Enter");
+    await expect(status).toContainText("唯一解");
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("button", { name: "求解" })).toBeVisible();
+
+    // Sample dropdown menu
+    await page.getByRole("button", { name: "載入範例" }).click();
+    await page.getByRole("menuitem", { name: /基礎盤面/ }).click();
+    await expect(status).toContainText("已載入範例：基礎盤面");
+
+    // Keyboard tool shortcuts & wheel cycling between Separated and Joined
+    await page.keyboard.press("s");
+    await expect(page.getByRole("button", { name: "分隔線" })).toHaveAttribute(
+        "aria-pressed",
+        "true",
+    );
+    await page.keyboard.press("]");
+    await expect(page.getByRole("button", { name: "連接線" })).toHaveAttribute(
+        "aria-pressed",
+        "true",
+    );
+
+    // New board, hover-to-type area without clicking, and click-to-toggle rose
+    await page.getByRole("button", { name: "新盤面" }).click();
+    await page.keyboard.press("a");
+    const c0 = await spot(0.5, 0.5);
+    await page.mouse.move(c0.x, c0.y);
+    await page.keyboard.type("9");
+    await expect(
+        board.locator(":scope > text:not([aria-hidden])").filter({ hasText: /^9$/ }),
+    ).toHaveCount(1);
+
+    await page.keyboard.press("r");
+    const c1 = await spot(1.5, 0.5);
+    await page.mouse.click(c1.x, c1.y);
+    await expect(board.locator('svg[width="40"]')).toHaveCount(1);
+    // Click same cell again to toggle off
+    await page.mouse.click(c1.x, c1.y);
+    await expect(board.locator('svg[width="40"]')).toHaveCount(0);
+
+    // Auto-save persists across reload
+    await page.reload();
+    await expect(
+        board.locator(":scope > text:not([aria-hidden])").filter({ hasText: /^9$/ }),
+    ).toHaveCount(1);
+});
+
+test("4-side board expansion and shape dialog rotate/delete", async ({ page }) => {
+    await page.goto("/");
+    await page.getByRole("button", { name: "新盤面" }).click();
+    await openSettings(page);
+    await page.getByRole("button", { name: "增加上側" }).click();
+    await page.getByRole("button", { name: "增加左側" }).click();
+    await expect(page.getByLabel("寬度", { exact: true })).toHaveValue("7");
+    await expect(page.getByLabel("高度", { exact: true })).toHaveValue("6");
+    await page.getByRole("button", { name: "關閉設定" }).click();
+
+    await page.keyboard.press("b");
+    const board = page.getByLabel("盤面", { exact: true });
+    const c = await board.evaluate((el) => {
+        const pt = new DOMPoint(40, 40).matrixTransform((el as SVGSVGElement).getScreenCTM()!);
+        return { x: pt.x, y: pt.y };
+    });
+    await page.mouse.click(c.x, c.y);
+    await page.getByRole("button", { name: "形狀格 1", exact: true }).click();
+    await page.getByRole("button", { name: "形狀格 2", exact: true }).click();
+    await page.getByRole("button", { name: "順時針旋轉" }).click();
+    await page.getByRole("button", { name: "儲存拼塊" }).click();
+    await expect(board.locator('g[aria-label="拼塊"]')).toHaveCount(1);
+
+    await page.mouse.click(c.x, c.y);
+    await page.getByRole("button", { name: "刪除此拼塊" }).click();
+    await expect(board.locator('g[aria-label="拼塊"]')).toHaveCount(0);
 });
