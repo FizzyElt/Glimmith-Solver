@@ -4,6 +4,7 @@ import { type Board, Separated } from "../engine/model.ts";
 import { definePlugin, edgeFields } from "../engine/plugin.ts";
 import { retainSupportedNeighbors } from "./adjacent-placements.ts";
 import { propagateExact } from "./area.ts";
+import { constrainLargePairs } from "./inequality-space.ts";
 import { propagateRegionExits } from "./region-size.ts";
 
 type Comparison = { large: number; small: number };
@@ -86,6 +87,7 @@ export const inequality = definePlugin(
                     for (let r = full; r !== -1; r = previous[r]!) required.set(r, low[r]!);
                     return propagateExact(ctx, required, [...required.values()]);
                 }
+                if (!constrainLargePairs(ctx, links.values(), possible, low)) return false;
                 return propagateRegionExits(
                     ctx,
                     (r) => low[r]!,

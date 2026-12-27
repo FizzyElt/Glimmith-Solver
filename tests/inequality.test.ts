@@ -6,6 +6,7 @@ import chain from "../fixtures/inequality-chain.json" with { type: "json" };
 import mismatch from "../fixtures/inequality-mismatch.json" with { type: "json" };
 import chained from "../fixtures/inequality-nonrectangle.json" with { type: "json" };
 import rows from "../fixtures/inequality-rows.json" with { type: "json" };
+import space from "../fixtures/inequality-space.json" with { type: "json" };
 import sample from "../fixtures/inequality.json" with { type: "json" };
 import { fromJSON, toJSON } from "../src/editor/model.ts";
 import { decodePuzzle, Separated } from "../src/puzzle.ts";
@@ -139,4 +140,33 @@ test("strict comparisons order the four exact areas even across gaps in their si
             [18, 17, 15, 14],
         );
     }
+});
+
+test("two comparisons in a confined component preserve alternative connecting paths", () => {
+    const input = {
+        ...base,
+        board: { width: 4, height: 4 },
+        rules: [{ _tag: "RegionRange", min: 6, max: 10 }],
+    };
+    const clues = [clue([0, 1], "Right"), clue([3, 2], "Left")];
+    const expected = [...solutions(decodePuzzle(input))].filter((labels) => {
+        const area = (i: number) => labels.filter((n) => n === labels[i]).length;
+        return area(4) > area(5) && area(11) > area(10);
+    });
+    assert.equal(expected.length, 30);
+    assert.deepEqual(
+        [...solutions(decodePuzzle({ ...input, clues }))].map((l) => l.join()).sort(),
+        expected.map((l) => l.join()).sort(),
+    );
+});
+
+test("two large regions share the 39-cell component on the masked board", () => {
+    const result = solve(decodePuzzle(space));
+    assert.equal(result.status, "unique");
+    const labels: number[] = result.labels;
+    assert.equal(new Set(labels.filter(Boolean)).size, 22);
+    assert.equal(labels[7], labels[29]);
+    assert.equal(labels[19], labels[30]);
+    assert.equal(labels.filter((n) => n === labels[7]).length, 19);
+    assert.equal(labels.filter((n) => n === labels[19]).length, 20);
 });

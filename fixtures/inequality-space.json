@@ -1,0 +1,342 @@
+{
+    "version": 1,
+    "board": {
+        "width": 12,
+        "height": 13,
+        "mask": [
+            "...#########",
+            "...#########",
+            "...#########",
+            "############",
+            "############",
+            "############",
+            "############",
+            "############",
+            "############",
+            "###########.",
+            ".#########..",
+            "....#####...",
+            "....###....."
+        ]
+    },
+    "rules": [],
+    "clues": [
+        {
+            "_tag": "Inequality",
+            "cell": [7, 0],
+            "direction": "Left"
+        },
+        {
+            "_tag": "Inequality",
+            "cell": [6, 2],
+            "direction": "Left"
+        },
+        {
+            "_tag": "Inequality",
+            "cell": [5, 2],
+            "direction": "Up"
+        },
+        {
+            "_tag": "Inequality",
+            "cell": [4, 7],
+            "direction": "Down"
+        },
+        {
+            "_tag": "Inequality",
+            "cell": [5, 10],
+            "direction": "Down"
+        },
+        {
+            "_tag": "Inequality",
+            "cell": [6, 10],
+            "direction": "Down"
+        },
+        {
+            "_tag": "Inequality",
+            "cell": [7, 11],
+            "direction": "Up"
+        },
+        {
+            "_tag": "Inequality",
+            "cell": [5, 8],
+            "direction": "Down"
+        },
+        {
+            "_tag": "Inequality",
+            "cell": [3, 10],
+            "direction": "Right"
+        },
+        {
+            "_tag": "Inequality",
+            "cell": [2, 10],
+            "direction": "Right"
+        },
+        {
+            "_tag": "Inequality",
+            "cell": [0, 9],
+            "direction": "Right"
+        },
+        {
+            "_tag": "Inequality",
+            "cell": [7, 8],
+            "direction": "Down"
+        },
+        {
+            "_tag": "Inequality",
+            "cell": [8, 8],
+            "direction": "Left"
+        },
+        {
+            "_tag": "Inequality",
+            "cell": [9, 7],
+            "direction": "Up"
+        },
+        {
+            "_tag": "Inequality",
+            "cell": [10, 8],
+            "direction": "Left"
+        },
+        {
+            "_tag": "Inequality",
+            "cell": [4, 12],
+            "direction": "Up"
+        },
+        {
+            "_tag": "Inequality",
+            "cell": [5, 11],
+            "direction": "Down"
+        },
+        {
+            "_tag": "Inequality",
+            "cell": [0, 5],
+            "direction": "Down"
+        },
+        {
+            "_tag": "Inequality",
+            "cell": [7, 1],
+            "direction": "Up"
+        }
+    ],
+    "givens": [
+        {
+            "cell": [6, 0],
+            "direction": "Down",
+            "state": "Separated"
+        },
+        {
+            "cell": [5, 1],
+            "direction": "Right",
+            "state": "Separated"
+        },
+        {
+            "cell": [4, 1],
+            "direction": "Down",
+            "state": "Separated"
+        },
+        {
+            "cell": [4, 2],
+            "direction": "Right",
+            "state": "Separated"
+        },
+        {
+            "cell": [4, 3],
+            "direction": "Right",
+            "state": "Separated"
+        },
+        {
+            "cell": [4, 4],
+            "direction": "Right",
+            "state": "Separated"
+        },
+        {
+            "cell": [4, 5],
+            "direction": "Right",
+            "state": "Separated"
+        },
+        {
+            "cell": [5, 5],
+            "direction": "Down",
+            "state": "Separated"
+        },
+        {
+            "cell": [6, 5],
+            "direction": "Down",
+            "state": "Separated"
+        },
+        {
+            "cell": [7, 5],
+            "direction": "Down",
+            "state": "Separated"
+        },
+        {
+            "cell": [8, 5],
+            "direction": "Down",
+            "state": "Separated"
+        },
+        {
+            "cell": [9, 5],
+            "direction": "Down",
+            "state": "Separated"
+        },
+        {
+            "cell": [10, 5],
+            "direction": "Down",
+            "state": "Separated"
+        },
+        {
+            "cell": [11, 5],
+            "direction": "Down",
+            "state": "Separated"
+        },
+        {
+            "cell": [2, 4],
+            "direction": "Down",
+            "state": "Separated"
+        },
+        {
+            "cell": [3, 4],
+            "direction": "Down",
+            "state": "Separated"
+        },
+        {
+            "cell": [4, 4],
+            "direction": "Down",
+            "state": "Separated"
+        },
+        {
+            "cell": [1, 4],
+            "direction": "Right",
+            "state": "Separated"
+        },
+        {
+            "cell": [1, 5],
+            "direction": "Right",
+            "state": "Separated"
+        },
+        {
+            "cell": [1, 4],
+            "direction": "Down",
+            "state": "Separated"
+        },
+        {
+            "cell": [0, 5],
+            "direction": "Right",
+            "state": "Separated"
+        },
+        {
+            "cell": [1, 6],
+            "direction": "Down",
+            "state": "Separated"
+        },
+        {
+            "cell": [2, 6],
+            "direction": "Down",
+            "state": "Separated"
+        },
+        {
+            "cell": [3, 6],
+            "direction": "Down",
+            "state": "Separated"
+        },
+        {
+            "cell": [2, 6],
+            "direction": "Right",
+            "state": "Separated"
+        },
+        {
+            "cell": [4, 6],
+            "direction": "Down",
+            "state": "Separated"
+        },
+        {
+            "cell": [4, 7],
+            "direction": "Right",
+            "state": "Separated"
+        },
+        {
+            "cell": [5, 7],
+            "direction": "Down",
+            "state": "Separated"
+        },
+        {
+            "cell": [5, 8],
+            "direction": "Right",
+            "state": "Separated"
+        },
+        {
+            "cell": [5, 9],
+            "direction": "Right",
+            "state": "Separated"
+        },
+        {
+            "cell": [6, 9],
+            "direction": "Down",
+            "state": "Separated"
+        },
+        {
+            "cell": [4, 10],
+            "direction": "Down",
+            "state": "Separated"
+        },
+        {
+            "cell": [6, 11],
+            "direction": "Right",
+            "state": "Separated"
+        },
+        {
+            "cell": [5, 10],
+            "direction": "Right",
+            "state": "Separated"
+        },
+        {
+            "cell": [4, 8],
+            "direction": "Down",
+            "state": "Separated"
+        },
+        {
+            "cell": [3, 9],
+            "direction": "Right",
+            "state": "Separated"
+        },
+        {
+            "cell": [2, 9],
+            "direction": "Right",
+            "state": "Separated"
+        },
+        {
+            "cell": [2, 9],
+            "direction": "Down",
+            "state": "Separated"
+        },
+        {
+            "cell": [1, 7],
+            "direction": "Down",
+            "state": "Separated"
+        },
+        {
+            "cell": [8, 7],
+            "direction": "Down",
+            "state": "Separated"
+        },
+        {
+            "cell": [9, 7],
+            "direction": "Right",
+            "state": "Separated"
+        },
+        {
+            "cell": [10, 7],
+            "direction": "Down",
+            "state": "Separated"
+        },
+        {
+            "cell": [3, 2],
+            "direction": "Down",
+            "state": "Separated"
+        },
+        {
+            "cell": [3, 3],
+            "direction": "Right",
+            "state": "Separated"
+        }
+    ]
+}
