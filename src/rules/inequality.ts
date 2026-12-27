@@ -27,7 +27,7 @@ export const inequality = definePlugin(
         comparisons.set(board, links);
         compiler.addFact("HasInequality", true);
         return {
-            probeEdges: true,
+            probeEdges: 150,
             areaComparisons: links,
             validate: ({ labels, regions }) =>
                 [...links.values()].every(

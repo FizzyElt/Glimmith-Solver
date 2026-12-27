@@ -32,8 +32,12 @@ export const roseWindow = definePlugin(
             required |= bits[cell]!;
         }
         // Each region contains exactly one of each present kind.
-        for (const kind of new Set(symbols.map((s) => s.kind)))
+        const colors = new Set(symbols.map((s) => s.kind));
+        for (const kind of colors)
             compiler.addFact("RegionCount", symbols.filter((s) => s.kind === kind).length);
-        return symbolSets(bits, required, compiler);
+        return {
+            ...symbolSets(bits, required, compiler),
+            probeEdges: colors.size > 1 && symbols.length > 2 * colors.size ? 150 : false,
+        };
     },
 );

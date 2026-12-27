@@ -6,7 +6,11 @@ import { Joined, Separated, Unknown, type Puzzle } from "./model.ts";
 export function probeEdges(p: Puzzle, state: Uint8Array) {
     const remaining = state.reduce((n, v) => n + Number(v === Unknown), 0);
     // Bound the number of trial propagations at any one node.
-    if (remaining > (p.facts.HasInequality ? 150 : 96)) return;
+    const limit = p.constraints.reduce(
+        (max, c) => (typeof c.probeEdges === "number" ? Math.max(max, c.probeEdges) : max),
+        96,
+    );
+    if (remaining > limit) return;
     function trial(edge: number, value: number) {
         const child = state.slice();
         child[edge] = value;

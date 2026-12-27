@@ -26,7 +26,8 @@ export interface Solution {
 }
 export interface Constraint {
     readonly name: string;
-    readonly probeEdges?: boolean;
+    // A numeric value can raise the default limit on undecided edges for probing.
+    readonly probeEdges?: boolean | number;
     readonly areaComparisons?: ReadonlyMap<number, { large: number; small: number }>;
     readonly placements?: readonly Placement[];
     // Optional exhaustive source, evaluated only if no explicit pool was supplied.

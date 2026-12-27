@@ -1,0 +1,105 @@
+{
+    "version": 1,
+    "board": {
+        "width": 11,
+        "height": 12,
+        "mask": [
+            "....#######",
+            "....#######",
+            "....#######",
+            "########.##",
+            "###########",
+            ".##########",
+            "##########.",
+            "########.#.",
+            "##.##.####.",
+            "#####......",
+            "######.....",
+            "...###....."
+        ]
+    },
+    "rules": [
+        {
+            "_tag": "RoseWindow",
+            "symbols": [
+                {
+                    "cell": [0, 4],
+                    "kind": "red"
+                },
+                {
+                    "cell": [1, 5],
+                    "kind": "red"
+                },
+                {
+                    "cell": [1, 8],
+                    "kind": "red"
+                },
+                {
+                    "cell": [2, 9],
+                    "kind": "red"
+                },
+                {
+                    "cell": [1, 9],
+                    "kind": "blue"
+                },
+                {
+                    "cell": [4, 9],
+                    "kind": "blue"
+                },
+                {
+                    "cell": [5, 10],
+                    "kind": "blue"
+                },
+                {
+                    "cell": [4, 10],
+                    "kind": "red"
+                },
+                {
+                    "cell": [1, 4],
+                    "kind": "yellow"
+                },
+                {
+                    "cell": [3, 3],
+                    "kind": "yellow"
+                },
+                {
+                    "cell": [4, 2],
+                    "kind": "yellow"
+                },
+                {
+                    "cell": [4, 3],
+                    "kind": "red"
+                },
+                {
+                    "cell": [7, 2],
+                    "kind": "blue"
+                },
+                {
+                    "cell": [7, 3],
+                    "kind": "yellow"
+                },
+                {
+                    "cell": [8, 2],
+                    "kind": "yellow"
+                },
+                {
+                    "cell": [7, 6],
+                    "kind": "yellow"
+                },
+                {
+                    "cell": [8, 6],
+                    "kind": "blue"
+                },
+                {
+                    "cell": [7, 7],
+                    "kind": "blue"
+                }
+            ]
+        },
+        {
+            "_tag": "BrickPattern"
+        }
+    ],
+    "clues": [],
+    "givens": []
+}

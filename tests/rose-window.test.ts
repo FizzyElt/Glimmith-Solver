@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
+import brick from "../fixtures/rose-brick.json" with { type: "json" };
 import { fromJSON, resize } from "../src/editor/model.ts";
 import { decodePuzzle } from "../src/puzzle.ts";
 import { solve, solutions } from "../src/solver.ts";
@@ -101,4 +102,34 @@ test("all 31 nonempty subsets of five kinds require one copy per region", () => 
             assert.equal(solve(decodePuzzle(input)).status, "unsatisfiable");
         }
     }
+});
+
+test("three disjoint color pairs preserve every valid 3x3 partition", () => {
+    const input = { ...base, board: { width: 3, height: 3 } };
+    const partitions = [...solutions(decodePuzzle(input))];
+    for (const pattern of ["rrr...bbb", "r.bbr.b.r", "rbr...brb", "rr.b..rbb"]) {
+        const expected = partitions.filter((labels) => {
+            for (const label of new Set(labels)) {
+                for (const color of ["r", "b"]) {
+                    if (labels.filter((n, i) => n === label && pattern[i] === color).length !== 1)
+                        return false;
+                }
+            }
+            return true;
+        });
+        const actual = [...solutions(decodePuzzle({ ...input, rules: [rule(pattern)] }))];
+        assert.deepEqual(
+            actual.map((l) => l.join()).sort(),
+            expected.map((l) => l.join()).sort(),
+            pattern,
+        );
+    }
+});
+
+test("rose window and brick pattern determine six regions on the masked 11x12 board", () => {
+    const result = solve(decodePuzzle(brick));
+    assert.equal(result.status, "unique");
+    assert.equal(new Set(result.labels.filter(Boolean)).size, 6);
+    const withoutBrick = decodePuzzle({ ...brick, rules: brick.rules.slice(0, 1) });
+    assert.equal([...solutions(withoutBrick)].length, 7);
 });

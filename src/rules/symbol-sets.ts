@@ -1,6 +1,7 @@
 import type { Compiler } from "../engine/plugin.ts";
 
 import { type Constraint, Unknown } from "../engine/model.ts";
+import { symbolPaths } from "./symbol-paths.ts";
 import { twoRegions } from "./two-regions.ts";
 
 // Each marked cell contributes one bit. Each region needs every required bit exactly once.
@@ -22,6 +23,11 @@ export function symbolSets(
         return pairs.length && pairs.every((pair) => pair.length === 2) ? pairs : [];
     }
     let pairs: number[][] | undefined;
+    const colors: [number, number][] = [];
+    for (let a = 1; a <= required; a *= 2) {
+        if (!(a & required)) continue;
+        for (let b = 1; b < a; b *= 2) if (b & required) colors.push([a, b]);
+    }
     function complete(cells: readonly number[]) {
         let found = 0;
         for (const cell of cells) {
@@ -35,6 +41,7 @@ export function symbolSets(
         acceptsPlacement: (p) => complete(p.cells),
         validate: ({ regions }) => regions.every(complete),
         propagate(ctx) {
+            const before = ctx.revision;
             const { roots, sizes } = ctx.regions;
             const seen = new Uint8Array(bits.length);
             for (const [i, bit] of bits.entries()) {
@@ -83,6 +90,14 @@ export function symbolSets(
                     !ctx.join(i)
                 )
                     return false;
+            }
+            // A join invalidates the per-root color masks. Rebuild them before
+            // checking another pair. Two-region puzzles use the signed graph below.
+            if (ctx.revision === before && !ctx.candidates && (ctx.facts.RegionCount ?? 0) > 2) {
+                for (const [a, b] of colors) {
+                    if (!symbolPaths(ctx, seen, a, b)) return false;
+                    if (ctx.revision !== before) return true;
+                }
             }
             pairs ??= anchorPairs();
             return !pairs.length || twoRegions(ctx, compiler, pairs);
