@@ -1,0 +1,81 @@
+{
+    "version": 1,
+    "board": {
+        "width": 8,
+        "height": 8,
+        "mask": [
+            "########",
+            "########",
+            "########",
+            "########",
+            "########",
+            "########",
+            "########",
+            "########"
+        ]
+    },
+    "rules": [],
+    "clues": [
+        {
+            "_tag": "Inequality",
+            "cell": [0, 3],
+            "direction": "Right"
+        },
+        {
+            "_tag": "Inequality",
+            "cell": [2, 3],
+            "direction": "Right"
+        },
+        {
+            "_tag": "Inequality",
+            "cell": [4, 2],
+            "direction": "Down"
+        },
+        {
+            "_tag": "Inequality",
+            "cell": [4, 3],
+            "direction": "Right"
+        },
+        {
+            "_tag": "Inequality",
+            "cell": [5, 2],
+            "direction": "Left"
+        },
+        {
+            "_tag": "Inequality",
+            "cell": [1, 5],
+            "direction": "Right"
+        },
+        {
+            "_tag": "Inequality",
+            "cell": [2, 5],
+            "direction": "Right"
+        },
+        {
+            "_tag": "Inequality",
+            "cell": [3, 5],
+            "direction": "Right"
+        },
+        {
+            "_tag": "Area",
+            "cell": [7, 7],
+            "size": 17
+        },
+        {
+            "_tag": "Area",
+            "cell": [0, 7],
+            "size": 18
+        },
+        {
+            "_tag": "Area",
+            "cell": [0, 0],
+            "size": 14
+        },
+        {
+            "_tag": "Area",
+            "cell": [7, 0],
+            "size": 15
+        }
+    ],
+    "givens": []
+}

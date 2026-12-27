@@ -27,6 +27,7 @@ export interface Solution {
 export interface Constraint {
     readonly name: string;
     readonly probeEdges?: boolean;
+    readonly areaComparisons?: ReadonlyMap<number, { large: number; small: number }>;
     readonly placements?: readonly Placement[];
     // Optional exhaustive source, evaluated only if no explicit pool was supplied.
     fallbackPlacements?(

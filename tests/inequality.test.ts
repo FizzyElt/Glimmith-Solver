@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import exact from "../fixtures/inequality-area.json" with { type: "json" };
 import chain from "../fixtures/inequality-chain.json" with { type: "json" };
 import mismatch from "../fixtures/inequality-mismatch.json" with { type: "json" };
 import chained from "../fixtures/inequality-nonrectangle.json" with { type: "json" };
+import rows from "../fixtures/inequality-rows.json" with { type: "json" };
 import sample from "../fixtures/inequality.json" with { type: "json" };
 import { fromJSON, toJSON } from "../src/editor/model.ts";
 import { decodePuzzle, Separated } from "../src/puzzle.ts";
@@ -116,4 +118,25 @@ test("overlapping chains can share a region outside their common path", () => {
         [...solutions(decodePuzzle({ ...base, clues }))].map((l) => l.join()).sort(),
         expected.map((l) => l.join()).sort(),
     );
+});
+
+test("inequalities across separated rows determine all sixteen intervals", () => {
+    const result = solve(decodePuzzle(rows));
+    assert.equal(result.status, "unique");
+    assert.equal(new Set(result.labels).size, 16);
+});
+
+test("strict comparisons order the four exact areas even across gaps in their sizes", () => {
+    const result = solve(decodePuzzle(exact));
+    assert.equal(result.status, "unique");
+    const labels: number[] = result.labels;
+    for (const chain of [
+        [21, 20, 28, 29],
+        [41, 42, 43, 44],
+    ]) {
+        assert.deepEqual(
+            chain.map((i) => labels.filter((n) => n === labels[i]).length),
+            [18, 17, 15, 14],
+        );
+    }
 });

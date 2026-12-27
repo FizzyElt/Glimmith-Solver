@@ -116,6 +116,7 @@ export function propagateExact(
         }
     }
     const domain = (i: number) => domains.get(i)!;
+    const comparisons = ctx.areaComparisons;
     let changed = true;
     while (changed) {
         changed = false;
@@ -125,6 +126,15 @@ export function propagateExact(
         for (const [u, v] of cuts) {
             if (domain(u).size === 1) remove(v, domain(u).values().next().value!);
             if (domain(v).size === 1) remove(u, domain(v).values().next().value!);
+        }
+        // Keep only areas with a strictly ordered partner across each marked edge.
+        for (const { large, small } of comparisons?.values() ?? []) {
+            const a = roots[large]!,
+                b = roots[small]!;
+            const lower = Math.min(...domain(b)),
+                upper = Math.max(...domain(a));
+            for (const t of domain(a)) if (t <= lower) remove(a, t);
+            for (const t of domain(b)) if (t >= upper) remove(b, t);
         }
         for (const t of targets) {
             const fixed = nodes.filter((i) => domain(i).has(t) && domain(i).size === 1);

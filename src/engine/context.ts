@@ -69,6 +69,9 @@ export class SolverContext {
     allowsNeighbors(a: Placement, b: Placement) {
         return this.#constraints.every((c) => !c.allowsNeighbors || c.allowsNeighbors(a, b));
     }
+    get areaComparisons() {
+        return this.#constraints.find((c) => c.areaComparisons)?.areaComparisons;
+    }
     get candidates() {
         return this.#candidates;
     }
