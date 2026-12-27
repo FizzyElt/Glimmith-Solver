@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import towers from "../fixtures/watchtower-mismatch.json" with { type: "json" };
 import { fromJSON, toJSON } from "../src/editor/model.ts";
 import { propagate } from "../src/propagate.ts";
 import { decodePuzzle, Joined, Separated } from "../src/puzzle.ts";
@@ -34,7 +35,7 @@ test("nonadjacent regions, rotations and reflections all count as duplicates", (
 
 test("all 3x2 solutions match independent filtering with and without a pool", () => {
     const pool = { _tag: "ShapePool", shapes: [["#"], ["##"], ["###"], ["##", "#."]] };
-    for (const rules of [[], [pool]]) {
+    for (const rules of [[], [pool], [{ _tag: "RegionRange", max: 5 }]]) {
         const expected = Array.from(solutions(decodePuzzle({ ...base, rules }))).filter(
             (labels) => {
                 // On six cells only areas 1, 2 or 3 can repeat. Area 3 has two shapes.
@@ -69,4 +70,12 @@ test("shape pool cannot reuse a domino, including a rotated copy", () => {
     });
     assert.equal(propagate(p, p.initial.slice()), false);
     assert.equal(solve(p).status, "unsatisfiable");
+});
+
+test("watchtowers and distinct shapes across two islands need both given cuts for uniqueness", () => {
+    const result = solve(decodePuzzle(towers));
+    assert.equal(result.status, "unique");
+    assert.equal(new Set(result.labels.filter(Boolean)).size, 17);
+    for (const given of towers.givens)
+        assert.equal(solve(decodePuzzle({ ...towers, givens: [given] })).status, "multiple");
 });

@@ -1,0 +1,92 @@
+{
+    "version": 1,
+    "board": {
+        "width": 10,
+        "height": 15,
+        "mask": [
+            "..######..",
+            ".########.",
+            ".#########",
+            "####..####",
+            ".#...#####",
+            "....#####.",
+            "...#####..",
+            "...####...",
+            "...####...",
+            "....##....",
+            "..........",
+            "....##....",
+            "...####...",
+            "...####...",
+            "....##...."
+        ]
+    },
+    "rules": [
+        {
+            "_tag": "RegionRange",
+            "max": 5
+        },
+        {
+            "_tag": "Mismatch"
+        }
+    ],
+    "clues": [
+        {
+            "_tag": "Watchtower",
+            "vertex": [5, 13],
+            "count": 4
+        },
+        {
+            "_tag": "Watchtower",
+            "vertex": [5, 9],
+            "count": 1
+        },
+        {
+            "_tag": "Watchtower",
+            "vertex": [5, 7],
+            "count": 1
+        },
+        {
+            "_tag": "Watchtower",
+            "vertex": [6, 6],
+            "count": 4
+        },
+        {
+            "_tag": "Watchtower",
+            "vertex": [7, 5],
+            "count": 3
+        },
+        {
+            "_tag": "Watchtower",
+            "vertex": [7, 4],
+            "count": 3
+        },
+        {
+            "_tag": "Watchtower",
+            "vertex": [8, 3],
+            "count": 2
+        },
+        {
+            "_tag": "Watchtower",
+            "vertex": [7, 2],
+            "count": 2
+        },
+        {
+            "_tag": "Watchtower",
+            "vertex": [5, 1],
+            "count": 3
+        }
+    ],
+    "givens": [
+        {
+            "cell": [4, 11],
+            "direction": "Right",
+            "state": "Separated"
+        },
+        {
+            "cell": [4, 13],
+            "direction": "Down",
+            "state": "Separated"
+        }
+    ]
+}

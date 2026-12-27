@@ -43,17 +43,21 @@ function bounds(compiler: Compiler, min: number, max: number): Omit<Constraint, 
             const alternating = smallBoard && facts.AdjacentDifferentArea && max === min + 1;
             const byDifference =
                 facts.HasDifference && facts.AdjacentDifferentArea && max <= 5 && smallBoard;
-            const byAdjacency = facts.AdjacentDifferentArea && max <= 4 && smallBoard;
-            const byInequality =
-                facts.HasInequality &&
-                (max <= 3 || (facts.DistinctShapes && max <= 6 && smallBoard));
-            if (!alternating && !byDifference && !byAdjacency && !byInequality) return;
+            // Mismatch can exclude a chosen shape across disconnected islands.
+            // Up to area five there are only 21 free polyominoes in total.
+            const byShape =
+                facts.DistinctShapes && smallBoard && max <= (facts.HasInequality ? 6 : 5);
+            const usePool =
+                byShape ||
+                (facts.AdjacentDifferentArea && max <= 4 && smallBoard) ||
+                (facts.HasInequality && max <= 3);
+            if (!alternating && !byDifference && !usePool) return;
             const ctx = initialContext();
             if (!ctx) return [];
             if (alternating) {
                 const pool = alternatingPlacements(compiler.board, ctx, min, max);
                 if (pool) return pool;
-                if (!byDifference && !byAdjacency && !byInequality) return;
+                if (!byDifference && !usePool) return;
             }
             const pool = boundedPlacements(compiler.board, min, max).filter((p) =>
                 compatiblePlacement(ctx, p),
@@ -61,7 +65,7 @@ function bounds(compiler: Compiler, min: number, max: number): Omit<Constraint, 
             if (byDifference) {
                 const supported = supportedCovers(ctx, pool);
                 if (supported) return supported;
-                if (!byAdjacency && !byInequality) return;
+                if (!usePool) return;
             }
             return pool;
         },
