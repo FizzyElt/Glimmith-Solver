@@ -6,6 +6,7 @@ import brick from "../fixtures/rose-brick.json" with { type: "json" };
 import { fromJSON, resize } from "../src/editor/model.ts";
 import { decodePuzzle } from "../src/puzzle.ts";
 import { solve, solutions } from "../src/solver.ts";
+
 const base = { version: 1, board: { width: 3, height: 2 }, rules: [], clues: [], givens: [] };
 function rule(pattern: string) {
     const symbols = Array.from(pattern, (kind, i) => ({

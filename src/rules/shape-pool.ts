@@ -3,6 +3,7 @@ import { Schema } from "effect";
 import { definePlugin } from "../engine/plugin.ts";
 import { compilePool, regionKey } from "../shapes.ts";
 import { placementCover } from "./placement-cover.ts";
+
 export const shapePool = definePlugin(
     "ShapePool",
     "rules",

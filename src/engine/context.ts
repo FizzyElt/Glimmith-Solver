@@ -2,6 +2,7 @@ import type { Placement } from "../shapes.ts";
 import type { Board, Puzzle } from "./model.ts";
 
 import { Joined, Separated, Unknown } from "./model.ts";
+
 function components(p: Board, state: Uint8Array, includeUnknown: boolean) {
     const count = p.width * p.height;
     const roots = Int32Array.from({ length: count }, (_, i) => i);

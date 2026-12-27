@@ -1,6 +1,7 @@
 import type { SolverContext } from "../engine/context.ts";
 
 import { Unknown } from "../engine/model.ts";
+
 export function closedRegions(ctx: SolverContext) {
     const { roots } = ctx.regions;
     // A component can still change shape while it has an undecided exit.

@@ -13,6 +13,7 @@ import { connectivity } from "./rules/connectivity.ts";
 import { placementCover } from "./rules/placement-cover.ts";
 import { plugins } from "./rules/registry.ts";
 import { readMask } from "./shapes.ts";
+
 export type { Edge, Puzzle } from "./engine/model.ts";
 export { Joined, Separated, Unknown } from "./engine/model.ts";
 

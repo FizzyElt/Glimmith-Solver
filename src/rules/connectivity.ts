@@ -1,6 +1,7 @@
 import type { Constraint } from "../engine/model.ts";
 
 import { Separated, Unknown } from "../engine/model.ts";
+
 export const connectivity: Constraint = {
     name: "Connectivity",
     validate({ board, labels, state }) {
