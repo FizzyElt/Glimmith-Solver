@@ -4,7 +4,10 @@
 
 | 推論方式 | 涉及規則 | 回歸盤面 |
 | --- | --- | --- |
+| [靜態推論與擴充方式](static-inference.md) | 相同、獨居、玫瑰窗、面積、拼塊、相異、混合、差異化、雙生、異生 | [14×12 相同與獨居](../../fixtures/match-solitary.json) |
 | [候選區域的相容性檢查](placement-support.md) | 面積、拼塊、混合、差異化、雙生、異生 | [10×10 面積與差異化](../../fixtures/area-differentiation.json)、[12×12 面積與形狀配對](../../fixtures/area-twins.json) |
+| [從獨居線索建立全盤覆蓋](solitary-cover.md) | 獨居、面積、拼塊、相異 | [10×9 獨居與相異](../../fixtures/solitary-mismatch.json) |
+| [從同形推導全盤限制](match.md) | 相同、面積、拼塊、獨居、形狀池 | [3×4 相同](../../fixtures/match.json)、[14×12 相同與獨居](../../fixtures/match-solitary.json) |
 
 ## 如何新增紀錄
 

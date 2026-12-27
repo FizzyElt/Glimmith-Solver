@@ -2,6 +2,8 @@ import antiTwins from "../../fixtures/anti-twins.json" with { type: "json" };
 import area from "../../fixtures/area.json" with { type: "json" };
 import basic from "../../fixtures/basic.json" with { type: "json" };
 import differentiation from "../../fixtures/differentiation.json" with { type: "json" };
+import matchSolitary from "../../fixtures/match-solitary.json" with { type: "json" };
+import match from "../../fixtures/match.json" with { type: "json" };
 import mixed from "../../fixtures/mixed.json" with { type: "json" };
 import mixing from "../../fixtures/mixing.json" with { type: "json" };
 import palisade from "../../fixtures/palisade.json" with { type: "json" };
@@ -35,6 +37,13 @@ export const samples: SampleEntry[] = [
     { id: "shape-pool", name: "形狀池", description: "限制可用形狀", data: shapePool },
     { id: "range", name: "面積範圍", description: "區域大小上下限", data: range },
     { id: "solitary", name: "獨居", description: "每區恰好一符號", data: solitary },
+    { id: "match", name: "相同", description: "所有區域同形", data: match },
+    {
+        id: "match-solitary",
+        name: "相同 × 獨居",
+        description: "從圍欄推算共同形狀",
+        data: matchSolitary,
+    },
     { id: "mixing", name: "混合", description: "相鄰區域異形", data: mixing },
     { id: "differentiation", name: "差異化", description: "相鄰區域異面積", data: differentiation },
     {

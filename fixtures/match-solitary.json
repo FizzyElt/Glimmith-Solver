@@ -1,0 +1,176 @@
+{
+  "version": 1,
+  "board": {
+    "width": 14,
+    "height": 12,
+    "mask": [
+      ".......##.....",
+      "...#######....",
+      "...###########",
+      "#############.",
+      "##############",
+      ".#############",
+      ".############.",
+      ".############.",
+      "...##########.",
+      "...#######....",
+      ".....#####....",
+      ".....##......."
+    ]
+  },
+  "rules": [
+    {
+      "_tag": "Match"
+    },
+    {
+      "_tag": "Solitary"
+    }
+  ],
+  "clues": [
+    {
+      "_tag": "Palisade",
+      "cell": [
+        8,
+        0
+      ],
+      "pattern": "triple"
+    },
+    {
+      "_tag": "Palisade",
+      "cell": [
+        10,
+        2
+      ],
+      "pattern": "opposite"
+    },
+    {
+      "_tag": "Palisade",
+      "cell": [
+        8,
+        2
+      ],
+      "pattern": "triple"
+    },
+    {
+      "_tag": "Palisade",
+      "cell": [
+        4,
+        2
+      ],
+      "pattern": "single"
+    },
+    {
+      "_tag": "Palisade",
+      "cell": [
+        2,
+        4
+      ],
+      "pattern": "triple"
+    },
+    {
+      "_tag": "Palisade",
+      "cell": [
+        4,
+        4
+      ],
+      "pattern": "triple"
+    },
+    {
+      "_tag": "Palisade",
+      "cell": [
+        6,
+        4
+      ],
+      "pattern": "opposite"
+    },
+    {
+      "_tag": "Palisade",
+      "cell": [
+        10,
+        4
+      ],
+      "pattern": "corner"
+    },
+    {
+      "_tag": "Palisade",
+      "cell": [
+        12,
+        4
+      ],
+      "pattern": "triple"
+    },
+    {
+      "_tag": "Palisade",
+      "cell": [
+        12,
+        6
+      ],
+      "pattern": "opposite"
+    },
+    {
+      "_tag": "Palisade",
+      "cell": [
+        12,
+        8
+      ],
+      "pattern": "triple"
+    },
+    {
+      "_tag": "Palisade",
+      "cell": [
+        10,
+        8
+      ],
+      "pattern": "triple"
+    },
+    {
+      "_tag": "Palisade",
+      "cell": [
+        8,
+        10
+      ],
+      "pattern": "triple"
+    },
+    {
+      "_tag": "Palisade",
+      "cell": [
+        6,
+        8
+      ],
+      "pattern": "triple"
+    },
+    {
+      "_tag": "Palisade",
+      "cell": [
+        4,
+        8
+      ],
+      "pattern": "triple"
+    },
+    {
+      "_tag": "Palisade",
+      "cell": [
+        6,
+        6
+      ],
+      "pattern": "opposite"
+    },
+    {
+      "_tag": "Palisade",
+      "cell": [
+        8,
+        6
+      ],
+      "pattern": "single"
+    },
+    {
+      "_tag": "Palisade",
+      "cell": [
+        2,
+        6
+      ],
+      "pattern": "opposite"
+    }
+  ],
+  "givens": []
+}

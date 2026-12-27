@@ -517,3 +517,27 @@ test("4-side board expansion and shape dialog rotate/delete", async ({ page }) =
     await page.getByRole("button", { name: "刪除此拼塊" }).click();
     await expect(board.locator('g[aria-label="拼塊"]')).toHaveCount(0);
 });
+
+test("toggle, clear and import Match, then solve rotated copies", async ({ page }) => {
+    await page.goto("/");
+    await openSettings(page);
+    const toggle = page.getByRole("switch", { name: "相同", exact: true });
+    await toggle.click();
+    await expect(toggle).toBeChecked();
+    await page.getByRole("button", { name: "清除全域規則" }).click();
+    await expect(toggle).not.toBeChecked();
+    await page.locator("input[type=file]").setInputFiles("fixtures/match.json");
+    await expect(toggle).toBeChecked();
+    await page.getByRole("button", { name: "求解" }).click();
+    await expect(page.getByRole("status")).toContainText("唯一解");
+});
+
+test("solve the Match and Solitary fence sample without enabling ShapePool", async ({ page }) => {
+    await page.goto("/");
+    await page.getByRole("button", { name: "載入範例" }).click();
+    await page.getByRole("menuitem", { name: /相同 × 獨居/ }).click();
+    await openSettings(page);
+    await expect(page.getByRole("switch", { name: "形狀池", exact: true })).not.toBeChecked();
+    await page.getByRole("button", { name: "求解" }).click();
+    await expect(page.getByRole("status")).toContainText("唯一解");
+});

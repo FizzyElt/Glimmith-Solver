@@ -13,7 +13,7 @@ export const piece = definePlugin(
         cell: edgeFields.cell,
         shape: Schema.Array(Schema.String),
     }),
-    ({ cell: [x, y], shape }, { board, claimSymbol }) => {
+    ({ cell: [x, y], shape }, { board, claimSymbol, hintRegion, addFact }) => {
         const cell = y * board.width + x;
         if (x >= board.width || !board.active[cell]) throw new Error("Invalid Piece cell");
         claimSymbol(cell, "Piece");
@@ -26,6 +26,8 @@ export const piece = definePlugin(
             board.edges,
             cell,
         );
+        if (!placements.length) addFact("Contradiction", true);
+        else hintRegion({ size: placements[0]!.cells.length, key });
         const local = localOptions(board);
         const first = local.pieces.size === 0;
         local.pieces.set(cell, placements);

@@ -80,6 +80,19 @@ function createOptions(board: Board) {
         return complete;
     }
     return {
+        // Exhaustive only when every region is guaranteed to contain a symbol.
+        symbolPlacements(symbols: Readonly<Uint8Array>) {
+            if (numbers.size + pieces.size !== symbols.filter(Boolean).length) return;
+            const all: Placement[] = [];
+            for (const [cell, size] of numbers) {
+                const options = around(cell, size);
+                if (!options) return; // A partial pool could incorrectly rule out valid regions.
+                all.push(...options);
+            }
+            for (const options of pieces.values()) all.push(...options);
+            return all;
+        },
+        around,
         numbers,
         pieces,
         *suggest(ctx: BranchContext) {

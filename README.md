@@ -21,7 +21,7 @@
 複製 [3×3 範例](fixtures/basic.json) 後修改。格式版本為 1，所有欄位都必填。
 
 - `board` 指定外框的 `width`、`height`，目前限制為 4096 格。可選填 `mask` 表示缺格。
-- `rules` 可以留空陣列，或加入 `RegionSize`（每區恰好有 `size` 格）、`ShapePool`（形狀池）、`RoseWindow`（玫瑰窗）、`Mismatch`（相異）、`Mixing`（混合）和 `RegionRange`（面積上下限）。規則可同時使用，每種最多一條。
+- `rules` 可以留空陣列，或加入 `RegionSize`（每區恰好有 `size` 格）、`ShapePool`（形狀池）、`RoseWindow`（玫瑰窗）、`Match`（相同）、`Mismatch`（相異）、`Mixing`（混合）和 `RegionRange`（面積上下限）。規則可同時使用，每種最多一條。
 - `clues` 可留空陣列，或列出雙生、異生、拼塊、圍欄與面積數字。未支援的規則或符號會回報輸入錯誤。
 - `givens` 列出已知內部邊。左上角為 `[0, 0]`，向右增加 x，向下增加 y。方向可用 `Right`、`Down`、`Left`、`Up`。用 `Joined` 指定同區，`Separated` 指定不同區。未列出的內部邊由求解器決定，外框自動封閉。
 
@@ -99,6 +99,8 @@ export const count = definePlugin(
 
 ### 推論與驗證
 
+規則可透過 `compiler.addFact` 提供全盤事實。所有線索讀完後，引擎會在建立候選池前完成[靜態推論](docs/rule-interactions/static-inference.md)。
+
 - 編譯時可以用 `compiler.edgeIndex` 解析座標，並以 `compiler.setEdge` 設定固定邊。可參考 [雙生和異生](src/rules/shape-pair.ts) 如何處理重複及衝突的線索。
 - 每個搜尋分支有自己的 [SolverContext](src/engine/context.ts)。使用 `ctx.join(i)`、`ctx.separate(i)` 設定邊，若回傳 `false`，規則要回報矛盾。使用 `ctx.regions` 取得目前連通區域，`ctx.possibleRegions()` 會連同未知邊一起計算。
 - 每題最多由一條規則提供初始 `placements`。其他規則可以用 `ctx.retain(predicate)` 移除不可能的擺法。沒有候選位置來源時，這項操作不會修改狀態。邊或候選集合改變都會觸發新一輪推論。編譯後的約束由所有分支共用，請勿在其中儲存搜尋進度。
@@ -151,6 +153,14 @@ export const count = definePlugin(
 可匯入 [9×7 拼塊與玫瑰窗範例](fixtures/piece.json)，或執行 `pnpm dev fixtures/piece.json`。這題有三個拼塊，唯一解包含四個區域。
 
 開發規則時，如果能判斷一個完整候選區域是否合法，可以實作 `acceptsPlacement`。求解器會把這項檢查用於形狀池和單格拼塊的候選擺法。判斷時只可排除確定不合法的候選，完整解仍須經過 `validate`。
+
+## 相同
+
+在編輯器「全域規則」開啟「相同」，或在 `rules` 加入 `{ "_tag": "Match" }`。所有區域都必須能透過平移、旋轉或鏡射重合，包含彼此分離的盤面。三格直條與三格 L 形雖然面積相同，仍不能混用。
+
+載入[3×4 相同範例](fixtures/match.json)，或執行 `pnpm dev fixtures/match.json`。一個直條拼塊和兩條已知邊可推出三個直條與一個橫條。詳見[相同的交互推論](docs/rule-interactions/match.md)。
+
+[14×12 相同 × 獨居範例](fixtures/match-solitary.json)只有圍欄線索。求解器能從有效格數和符號數算出共同面積，自動列舉可能形狀，不必手動設定形狀池。
 
 ## 相異
 

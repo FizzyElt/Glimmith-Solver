@@ -25,6 +25,7 @@ function components(p: Board, state: Uint8Array, includeUnknown: boolean) {
 
 export class SolverContext {
     readonly board: Board;
+    readonly facts: Puzzle["facts"];
     readonly #constraints: Puzzle["constraints"];
     readonly #state: Uint8Array;
     #candidates: readonly Placement[] | undefined;
@@ -35,6 +36,7 @@ export class SolverContext {
     }
     constructor(p: Puzzle, state: Uint8Array) {
         this.board = p;
+        this.facts = p.facts;
         this.#constraints = p.constraints;
         this.#state = state;
         this.#candidates = p.constraints.find((c) => c.placements)?.placements;

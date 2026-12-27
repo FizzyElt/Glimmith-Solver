@@ -33,7 +33,7 @@ test("reject malformed inputs and conflicting reverse edges", () => {
         input(2, 2, 0),
         { ...base, clues: [{}] },
         { ...base, typo: true },
-        { ...base, rules: [{ _tag: "Match" }] },
+        { ...base, rules: [{ _tag: "UnknownRule" }] },
         { ...base, givens: [left, right] },
         { ...base, givens: [{ ...left, cell: [0, 0] }] },
     ]) {

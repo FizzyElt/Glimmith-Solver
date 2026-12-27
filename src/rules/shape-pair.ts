@@ -30,6 +30,7 @@ function shapePair(name: string, requireSame: boolean) {
             if (!compiler.claim("shape-pair:" + index, name)) return;
             compiler.setEdge(index, Separated);
             const { a, b } = compiler.board.edges[index]!;
+            compiler.addFact(requireSame ? "HasSameShapePair" : "HasDifferentShapePair", true);
             registerPair(compiler.board, { a, b, same: requireSame });
             return {
                 probeEdges: true,
@@ -65,7 +66,7 @@ export const antiTwins = shapePair("AntiTwins", false);
 
 // Geometry is immutable. Only cache unfiltered placements, never branch decisions.
 const caches = new WeakMap<Board, Map<string, readonly Placement[]>>();
-function copies(board: Board, cells: readonly number[], anchor: number) {
+export function copies(board: Board, cells: readonly number[], anchor?: number) {
     let cache = caches.get(board);
     if (!cache) {
         cache = new Map();

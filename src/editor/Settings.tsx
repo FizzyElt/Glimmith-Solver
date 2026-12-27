@@ -552,6 +552,16 @@ export function Settings() {
                     )}
                     <div {...stylex.props(s.divider)} />
                     <div {...stylex.props(s.row, s.between)}>
+                        相同
+                        <Toggle
+                            label="相同"
+                            on={d.match}
+                            click={() => editorStore.trigger.toggleRule({ rule: "match" })}
+                        />
+                    </div>
+                    <div {...stylex.props(s.small)}>所有區域的形狀都必須相同，可旋轉或鏡射</div>
+                    <div {...stylex.props(s.divider)} />
+                    <div {...stylex.props(s.row, s.between)}>
                         相異
                         <Toggle
                             label="相異"

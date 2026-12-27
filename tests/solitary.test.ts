@@ -121,3 +121,39 @@ test("two-region inference agrees with exhaustive partitions including cuts and 
                 }
     }
 });
+
+test("solitary and mismatch cover 86 cells with 19 distinct shapes", () => {
+    const input = JSON.parse(readFileSync("fixtures/solitary-mismatch.json", "utf8"));
+    const p = decodePuzzle(toJSON(fromJSON(input)));
+    assert.ok(p.constraints.some((c) => c.placements));
+    assert.deepEqual(solve(p), {
+        status: "unique",
+        labels: [
+            "AABBBCDDEE",
+            ".AAAFCDEE.",
+            "GHHHFCIEJJ",
+            "GHKKFCIIJJ",
+            "GKKFFIILLL",
+            "GMMNNNOOLP",
+            "GMQNRNOOOP",
+            "MMQRRRSPPP",
+            ".QQQRSSSS.",
+        ]
+            .join("")
+            .split("")
+            .map((c) => (c === "." ? 0 : c.charCodeAt(0) - 64)),
+    });
+});
+
+test("solitary needs complete placement lists for every symbol to build a cover", () => {
+    const piece = { _tag: "Piece", cell: [1, 0], shape: ["##"] };
+    const p = decodePuzzle({ ...base, board: { width: 3, height: 1 }, clues: [area(0, 1), piece] });
+    assert.ok(p.constraints.some((c) => c.placements));
+    assert.deepEqual(solve(p), { status: "unique", labels: [1, 2, 2] });
+    for (const input of [
+        { ...base, board: { width: 10, height: 10 }, clues: [area(0, 50), area(9, 50)] },
+        JSON.parse(readFileSync("fixtures/solitary.json", "utf8")),
+        { ...base, rules: [], clues: [area(0, 1)] },
+    ])
+        assert.ok(!decodePuzzle(input).constraints.some((c) => c.placements));
+});

@@ -1,5 +1,6 @@
 import { Schema } from "effect";
 
+import type { FactStore, RegionHint } from "../inference/facts.ts";
 import type { Board, Constraint, Joined, Separated } from "./model.ts";
 
 export const positive = Schema.Int.check(Schema.isGreaterThan(0));
@@ -11,6 +12,8 @@ export const edgeFields = {
 const location = Schema.Struct(edgeFields);
 export interface Compiler {
     board: Board;
+    addFact: FactStore["add"];
+    hintRegion(hint: RegionHint): void;
     readonly symbols: Readonly<Uint8Array>;
     claimSymbol(cell: number, tag: string): void;
     edgeIndex(position: typeof location.Type): number;

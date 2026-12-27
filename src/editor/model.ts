@@ -118,6 +118,7 @@ export interface Draft {
     marks: Record<string, Mark>;
     shapes: string[][];
     pool: boolean;
+    match: boolean;
     mismatch: boolean;
     mixing: boolean;
     differentiation: boolean;
@@ -252,6 +253,7 @@ export function toJSON(d: Draft) {
     });
     if (symbols.length) rules.push({ _tag: "RoseWindow" as const, symbols });
     if (d.limit) rules.push({ ...d.limit });
+    if (d.match) rules.push({ _tag: "Match" as const });
     if (d.mismatch) rules.push({ _tag: "Mismatch" as const });
     if (d.mixing) rules.push({ _tag: "Mixing" as const });
     if (d.differentiation) rules.push({ _tag: "Differentiation" as const });
@@ -309,6 +311,7 @@ export function fromJSON(input: unknown): Draft {
         pieces,
         roses,
         shapes,
+        match: rules.some((rule) => rule._tag === "Match"),
         mismatch: rules.some((rule) => rule._tag === "Mismatch"),
         mixing: rules.some((rule) => rule._tag === "Mixing"),
         differentiation: rules.some((rule) => rule._tag === "Differentiation"),

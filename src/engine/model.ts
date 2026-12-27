@@ -1,3 +1,4 @@
+import type { KnownFacts } from "../inference/facts.ts";
 import type { Placement } from "../shapes.ts";
 import type { BranchContext, BranchSuggestion } from "./branches.ts";
 import type { SolverContext } from "./context.ts";
@@ -28,7 +29,7 @@ export interface Constraint {
     readonly probeEdges?: boolean;
     readonly placements?: readonly Placement[];
     // Optional exhaustive source, evaluated only if no explicit pool was supplied.
-    fallbackPlacements?(): readonly Placement[] | undefined;
+    fallbackPlacements?(facts: KnownFacts): readonly Placement[] | undefined;
     acceptsPlacement?(placement: Placement): boolean;
     allowsNeighbors?(a: Placement, b: Placement): boolean;
     suggest?(ctx: BranchContext): Iterable<BranchSuggestion>;
@@ -36,6 +37,7 @@ export interface Constraint {
     validate(solution: Solution): boolean;
 }
 export interface Puzzle extends Board {
+    readonly facts: KnownFacts;
     readonly initial: Uint8Array;
     readonly constraints: readonly Constraint[];
 }

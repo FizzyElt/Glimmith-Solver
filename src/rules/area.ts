@@ -23,6 +23,7 @@ export const area = definePlugin(
         const cell = y * board.width + x;
         if (x >= board.width || !board.active[cell]) throw new Error("Invalid Area cell");
         compiler.claimSymbol(cell, "Area");
+        compiler.hintRegion({ size });
         const local = localOptions(board);
         const numbers = local.numbers;
         numbers.set(cell, size);

@@ -31,6 +31,9 @@ export const roseWindow = definePlugin(
             bits[cell] = 1 << kinds.indexOf(kind);
             required |= bits[cell]!;
         }
+        // Each region contains exactly one of each present kind.
+        for (const kind of new Set(symbols.map((s) => s.kind)))
+            compiler.addFact("RegionCount", symbols.filter((s) => s.kind === kind).length);
         return symbolSets(bits, required, compiler);
     },
 );

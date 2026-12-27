@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "board": { "width": 3, "height": 4 },
+  "rules": [{ "_tag": "Match" }],
+  "clues": [{ "_tag": "Piece", "cell": [0, 0], "shape": ["###"] }],
+  "givens": [{ "cell": [0, 2], "direction": "Down", "state": "Separated" },
+             { "cell": [0, 0], "direction": "Down", "state": "Joined" }]
+}

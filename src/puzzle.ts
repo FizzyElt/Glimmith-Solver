@@ -2,9 +2,12 @@ import { Schema } from "effect";
 
 import type { Edge, Puzzle, Constraint } from "./engine/model.ts";
 import type { Compiler, Plugin } from "./engine/plugin.ts";
+import type { Inference } from "./inference/engine.ts";
 
 import { Joined, Separated, Unknown } from "./engine/model.ts";
 import { edgeFields, positive } from "./engine/plugin.ts";
+import { collectFacts } from "./inference/compile.ts";
+import { inferences } from "./inference/registry.ts";
 import { connectivity } from "./rules/connectivity.ts";
 import { placementCover } from "./rules/placement-cover.ts";
 import { plugins } from "./rules/registry.ts";
@@ -30,7 +33,10 @@ const puzzleSchema = Schema.Struct({
 });
 
 const readTag = Schema.decodeUnknownSync(Schema.Struct({ _tag: Schema.String }));
-export function createDecoder(registry: readonly Plugin[]) {
+export function createDecoder(
+    registry: readonly Plugin[],
+    deductions: readonly Inference[] = inferences,
+) {
     const byName = new Map(registry.map((plugin) => [plugin.name, plugin]));
     if (byName.size !== registry.length) throw new Error("Duplicate plugin name");
     return function decodePuzzle(input: unknown): Puzzle {
@@ -72,7 +78,10 @@ export function createDecoder(registry: readonly Plugin[]) {
         const board = { width, height, active, edges };
         const claims = new Map<string, string>();
         const symbols = new Uint8Array(active.length);
+        const seen = new Set<string>();
+        const collector = collectFacts(board, symbols);
         const compiler: Compiler = {
+            ...collector.inputs,
             symbols,
             claimSymbol(cell, tag) {
                 if (!compiler.claim("symbol:" + cell, tag))
@@ -96,7 +105,6 @@ export function createDecoder(registry: readonly Plugin[]) {
         for (const given of givens)
             compiler.setEdge(edgeIndex(given), given.state === "Joined" ? Joined : Separated);
         const constraints: Constraint[] = [connectivity];
-        const seen = new Set<string>();
         for (const kind of ["rules", "clues"] as const) {
             for (const raw of kind === "rules" ? rules : clues) {
                 const { _tag } = readTag(raw);
@@ -104,16 +112,17 @@ export function createDecoder(registry: readonly Plugin[]) {
                 if (!plugin || plugin.kind !== kind)
                     throw new Error("Unknown " + kind + " entry: " + _tag);
                 if (kind === "rules" && seen.has(_tag)) throw new Error("Duplicate rule: " + _tag);
-                seen.add(_tag);
+                if (kind === "rules") seen.add(_tag);
                 const constraint = plugin.compile(raw, compiler);
                 if (constraint) constraints.push(constraint);
             }
         }
+        const facts = collector.finish(deductions, constraints);
         const sources = constraints.filter((c) => c.placements);
         if (sources.length > 1) throw new Error("Multiple placement sources");
-        if (!sources.length) {
+        if (!facts.Contradiction && !sources.length) {
             for (const constraint of constraints) {
-                const placements = constraint.fallbackPlacements?.();
+                const placements = constraint.fallbackPlacements?.(facts);
                 if (!placements) continue;
                 // The originating rule still validates complete answers independently.
                 constraints.push({
@@ -124,7 +133,7 @@ export function createDecoder(registry: readonly Plugin[]) {
                 break;
             }
         }
-        return { ...board, constraints, initial };
+        return { ...board, constraints, initial, facts };
     };
 }
 export const decodePuzzle = createDecoder(plugins);
