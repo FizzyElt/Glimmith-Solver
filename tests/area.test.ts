@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
+import towers from "../fixtures/area-watchtower.json" with { type: "json" };
 import { fromJSON, resize } from "../src/editor/model.ts";
 import { Joined, Separated, Unknown } from "../src/engine/model.ts";
 import { propagate } from "../src/propagate.ts";
@@ -184,4 +185,31 @@ test("area and piece supports agree with all 3x2 partitions in either clue order
                 assert.deepEqual([...solutions(p)].sort(), expected.sort());
             }
         }
+});
+
+test("two exact areas and a tower preserve every 3x3 partition including an enclosed center", () => {
+    const input = { ...base, board: { width: 3, height: 3 } };
+    const partitions = [...solutions(decodePuzzle(input))].filter(
+        (l) => new Set([l[0], l[1], l[3], l[4]]).size === 2,
+    );
+    const tower = { _tag: "Watchtower", vertex: [1, 1], count: 2 };
+    for (let size = 1; size < 9; size++) {
+        const expected = partitions.filter(
+            (labels) =>
+                labels.filter((v) => v === labels[4]).length === size &&
+                labels.filter((v) => v === labels[0]).length === 9 - size,
+        );
+        const puzzle = decodePuzzle({ ...input, clues: [area(4, size), tower, area(0, 9 - size)] });
+        assert.deepEqual(
+            [...solutions(puzzle)].map((l) => l.join()).sort(),
+            expected.map((l) => l.join()).sort(),
+        );
+    }
+});
+
+test("100 watchtowers split the 11x11 grid uniquely into 60 and 61 cells", () => {
+    const result = solve(decodePuzzle(towers));
+    assert.equal(result.status, "unique");
+    assert.equal(result.labels.filter((v) => v === 1).length, 60);
+    assert.equal(result.labels.filter((v) => v === 2).length, 61);
 });

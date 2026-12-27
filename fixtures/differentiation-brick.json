@@ -1,0 +1,102 @@
+{
+    "version": 1,
+    "board": {
+        "width": 10,
+        "height": 7,
+        "mask": [
+            "##########",
+            "##########",
+            "########.#",
+            "#.########",
+            "##########",
+            "##########",
+            "#########."
+        ]
+    },
+    "rules": [
+        {
+            "_tag": "RegionRange",
+            "min": 2,
+            "max": 4
+        },
+        {
+            "_tag": "Differentiation"
+        },
+        {
+            "_tag": "BrickPattern"
+        }
+    ],
+    "clues": [],
+    "givens": [
+        {
+            "cell": [3, 3],
+            "direction": "Down",
+            "state": "Separated"
+        },
+        {
+            "cell": [3, 4],
+            "direction": "Right",
+            "state": "Separated"
+        },
+        {
+            "cell": [3, 4],
+            "direction": "Down",
+            "state": "Separated"
+        },
+        {
+            "cell": [2, 5],
+            "direction": "Right",
+            "state": "Separated"
+        },
+        {
+            "cell": [3, 5],
+            "direction": "Down",
+            "state": "Separated"
+        },
+        {
+            "cell": [5, 4],
+            "direction": "Down",
+            "state": "Separated"
+        },
+        {
+            "cell": [5, 3],
+            "direction": "Down",
+            "state": "Separated"
+        },
+        {
+            "cell": [5, 4],
+            "direction": "Right",
+            "state": "Separated"
+        },
+        {
+            "cell": [5, 5],
+            "direction": "Right",
+            "state": "Separated"
+        },
+        {
+            "cell": [5, 5],
+            "direction": "Down",
+            "state": "Separated"
+        },
+        {
+            "cell": [6, 4],
+            "direction": "Right",
+            "state": "Separated"
+        },
+        {
+            "cell": [7, 4],
+            "direction": "Down",
+            "state": "Separated"
+        },
+        {
+            "cell": [7, 4],
+            "direction": "Right",
+            "state": "Separated"
+        },
+        {
+            "cell": [7, 5],
+            "direction": "Right",
+            "state": "Separated"
+        }
+    ]
+}

@@ -35,11 +35,14 @@ function bounds(compiler: Compiler, min: number, max: number): Omit<Constraint, 
     const accepts = (n: number) => n >= min && n <= max;
     return {
         fallbackPlacements(facts, initialContext) {
-            if (!facts.HasInequality) return;
-            // Larger pools pay off when choosing a region eliminates its shape globally.
-            // Limit the expansion to six cells and small boards to bound memory.
-            if (max > 3 && (!facts.DistinctShapes || max > 6 || compiler.board.active.length > 256))
-                return;
+            // Small placement pools let Differentiation check every neighbor before
+            // either region closes. Limit larger enumerations to small boards.
+            const smallBoard = compiler.board.active.length <= 256;
+            const byAdjacency = facts.AdjacentDifferentArea && max <= 4 && smallBoard;
+            const byInequality =
+                facts.HasInequality &&
+                (max <= 3 || (facts.DistinctShapes && max <= 6 && smallBoard));
+            if (!byAdjacency && !byInequality) return;
             const ctx = initialContext();
             if (!ctx) return [];
             return boundedPlacements(compiler.board, min, max).filter((p) =>

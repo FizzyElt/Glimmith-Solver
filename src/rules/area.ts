@@ -5,6 +5,8 @@ import type { SolverContext } from "../engine/context.ts";
 import { Separated, Unknown } from "../engine/model.ts";
 import { type Compiler, definePlugin, positive, edgeFields } from "../engine/plugin.ts";
 import { localOptions, numberedSize } from "./area-options.ts";
+import { twoAreaPlacements } from "./two-area-placements.ts";
+import { towerSquares } from "./watchtower.ts";
 
 // Compile all numbered cells on one board into a shared constraint.
 export function areaAt(compiler: Compiler, cell: number) {
@@ -31,6 +33,7 @@ export const area = definePlugin(
         const count = board.active.filter(Boolean).length;
 
         return {
+            fallbackPlacements: () => twoAreaPlacements(board, numbers, towerSquares(board)),
             *suggest(ctx) {
                 if (!local.pieces.size) yield* local.suggest(ctx);
             },

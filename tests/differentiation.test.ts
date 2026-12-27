@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
+import brick from "../fixtures/differentiation-brick.json" with { type: "json" };
 import { fromJSON, toJSON } from "../src/editor/model.ts";
 import { propagate } from "../src/propagate.ts";
 import { decodePuzzle, Joined } from "../src/puzzle.ts";
@@ -67,6 +68,8 @@ test("all 3x2 partitions agree with independent area checks with and without a p
         [],
         [{ _tag: "ShapePool", shapes: [["#"], ["##"], ["###"], ["##", "#."]] }],
         [{ _tag: "Rectangle" }],
+        [{ _tag: "RegionRange", min: 2, max: 4 }],
+        [{ _tag: "RegionRange", min: 2, max: 4 }, { _tag: "BrickPattern" }],
     ]) {
         const p = decodePuzzle({ ...base, rules });
         const expected = [...solutions(p)].filter((labels) => {
@@ -80,4 +83,12 @@ test("all 3x2 partitions agree with independent area checks with and without a p
             assert.deepEqual(actual.sort(), expected.sort());
         }
     }
+});
+
+test("brick pattern selects a unique tiling of the masked 10x7 board", () => {
+    const result = solve(decodePuzzle(brick));
+    assert.equal(result.status, "unique");
+    assert.equal(new Set(result.labels.filter(Boolean)).size, 23);
+    const withoutBrick = { ...brick, rules: brick.rules.filter((r) => r._tag !== "BrickPattern") };
+    assert.equal(solve(decodePuzzle(withoutBrick)).status, "multiple");
 });

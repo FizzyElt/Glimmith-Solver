@@ -1,7 +1,12 @@
 import { Schema } from "effect";
 
-import { Separated } from "../engine/model.ts";
+import { type Board, Separated } from "../engine/model.ts";
 import { definePlugin, edgeFields } from "../engine/plugin.ts";
+
+const twoRegionSquares = new WeakMap<Board, number[][]>();
+export function towerSquares(board: Board): readonly number[][] {
+    return twoRegionSquares.get(board) ?? [];
+}
 
 export function touchingCells(
     x: number,
@@ -50,7 +55,17 @@ export const watchtower = definePlugin(
         if (!cells.length) throw new Error("Invalid Watchtower vertex");
         if (!claim("vertex:" + x + "," + y, "Watchtower"))
             throw new Error("Duplicate Watchtower vertex");
-        const patterns = partitions(cells.length, count);
+        if (count === 2 && cells.length === 4) {
+            const squares = twoRegionSquares.get(board) ?? [];
+            squares.push([cells[0]!, cells[1]!, cells[3]!, cells[2]!]);
+            twoRegionSquares.set(board, squares);
+        }
+        // A four-bit mask describes exactly which touching cells one region covers.
+        const patterns = partitions(cells.length, count).map((labels) => {
+            const groups = new Uint8Array(count);
+            for (const [i, label] of labels.entries()) groups[label] = groups[label]! | (1 << i);
+            return { labels, groups };
+        });
         const pairs = cells.flatMap((a, i) =>
             cells.slice(i + 1).map((b, k) => ({
                 a,
@@ -64,17 +79,33 @@ export const watchtower = definePlugin(
             validate: ({ labels }) => new Set(cells.map((c) => labels[c])).size === count,
             propagate(ctx) {
                 const { roots } = ctx.regions;
-                const possible = patterns.filter((p) =>
-                    pairs.every(({ a, b, i, j, edge }) => {
-                        if (roots[a] === roots[b]) return p[i] === p[j];
-                        return edge < 0 || ctx.edge(edge) !== Separated || p[i] !== p[j];
-                    }),
+                // Diagonal cells may connect elsewhere only if a surviving placement
+                // covers both without also covering cells assigned to another region.
+                const available = ctx.candidates ? new Set<number>() : undefined;
+                if (available && ctx.candidates) {
+                    for (const candidate of ctx.candidates) {
+                        let mask = 0;
+                        for (const [i, c] of cells.entries())
+                            if (candidate.cells.includes(c)) mask |= 1 << i;
+                        available.add(mask);
+                    }
+                }
+                const possible = patterns.filter(
+                    ({ labels, groups }) =>
+                        (!available || groups.every((mask) => available.has(mask))) &&
+                        pairs.every(({ a, b, i, j, edge }) => {
+                            if (roots[a] === roots[b]) return labels[i] === labels[j];
+                            return (
+                                edge < 0 || ctx.edge(edge) !== Separated || labels[i] !== labels[j]
+                            );
+                        }),
                 );
                 if (!possible.length) return false;
                 for (const { edge, i, j } of pairs) {
                     if (edge < 0) continue;
-                    const same = possible[0]![i] === possible[0]![j];
-                    if (!possible.every((p) => (p[i] === p[j]) === same)) continue;
+                    const same = possible[0]!.labels[i] === possible[0]!.labels[j];
+                    if (!possible.every(({ labels }) => (labels[i] === labels[j]) === same))
+                        continue;
                     if (!(same ? ctx.join(edge) : ctx.separate(edge))) return false;
                 }
                 return true;

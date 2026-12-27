@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import rectangles from "../fixtures/rectangle-watchtower.json" with { type: "json" };
 import sample from "../fixtures/watchtower.json" with { type: "json" };
 import { expandSide, fromJSON, resize, toJSON } from "../src/editor/model.ts";
 import { propagate } from "../src/propagate.ts";
@@ -56,4 +57,35 @@ test("resizing keeps vertices until their last touching cell disappears", () => 
     const d = fromJSON({ ...base, clues: [tower(1, [3, 3])] });
     assert.deepEqual(expandSide(d, "left", 1).towers, { "4,3": 1 });
     assert.deepEqual(resize(d, 3, 3, { x: 2, y: 2, on: false }).towers, {});
+});
+
+test("watchtower groups agree with exhaustive rectangle and nonconvex placement partitions", () => {
+    for (const rule of [
+        { _tag: "Rectangle" },
+        { _tag: "ShapePool", shapes: [["#"], [".##", "#.#", "###"]] },
+    ]) {
+        const input = { ...base, rules: [rule] };
+        const all = [...solutions(decodePuzzle(input))];
+        if (rule._tag === "ShapePool") {
+            assert.ok(all.some((l) => l[1] === l[3] && l[1] !== l[0] && l[1] !== l[4]));
+        }
+        for (const count of [1, 2, 3, 4]) {
+            const expected = all.filter((l) => new Set([l[0], l[1], l[3], l[4]]).size === count);
+            const actual = [...solutions(decodePuzzle({ ...input, clues: [tower(count)] }))];
+            assert.deepEqual(
+                actual.map((l) => l.join()).sort(),
+                expected.map((l) => l.join()).sort(),
+            );
+        }
+    }
+});
+
+test("rectangle placements and watchtowers resolve the 8x8 inequalities without branching", () => {
+    const puzzle = decodePuzzle(rectangles);
+    const state = puzzle.initial.slice();
+    assert.ok(propagate(puzzle, state));
+    assert.ok(!state.includes(0));
+    const result = solve(puzzle);
+    assert.equal(result.status, "unique");
+    assert.equal(new Set(result.labels).size, 39);
 });
