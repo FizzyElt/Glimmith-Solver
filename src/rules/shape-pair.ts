@@ -8,6 +8,7 @@ import { definePlugin, edgeFields } from "../engine/plugin.ts";
 import { compilePool, shapeKey, type Placement } from "../shapes.ts";
 import { closedRegions } from "./closed-regions.ts";
 import { compatiblePlacement, forceCommonEdges } from "./placement-branch.ts";
+import { twinPlacements } from "./twin-placements.ts";
 
 type Pair = { a: number; b: number; same: boolean };
 const pairs = new WeakMap<Board, Pair[]>();
@@ -31,9 +32,22 @@ function shapePair(name: string, requireSame: boolean) {
             compiler.setEdge(index, Separated);
             const { a, b } = compiler.board.edges[index]!;
             compiler.addFact(requireSame ? "HasSameShapePair" : "HasDifferentShapePair", true);
-            registerPair(compiler.board, { a, b, same: requireSame });
+            const pair = { a, b, same: requireSame };
+            registerPair(compiler.board, pair);
             return {
                 probeEdges: true,
+                fallbackPlacements(facts, initialContext) {
+                    if (
+                        !requireSame ||
+                        facts.RegionCount !== 2 ||
+                        compiler.board.active.length > 256
+                    )
+                        return;
+                    // A single Twins edge already identifies both regions.
+                    if (shapePairs(compiler.board).find((p) => p.same) !== pair) return;
+                    const ctx = initialContext();
+                    return ctx ? twinPlacements(compiler.board, ctx, a) : [];
+                },
                 validate: ({ labels, shapeOf }) =>
                     labels[a] !== labels[b] && (shapeOf(a) === shapeOf(b)) === requireSame,
                 propagate(ctx) {

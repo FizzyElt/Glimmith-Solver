@@ -168,3 +168,53 @@ test("all pairs of 3x2 shape clues agree with exhaustive validation, including t
             assert.deepEqual([...solutions(p)].sort(), expected.sort());
         }
 });
+
+test("two congruent regions agree with exhaustive colorings including holes and fences", () => {
+    for (const mask of [
+        ["###", "###"],
+        ["###", "#.#", "###"],
+        ["#..", "###", "###", "#.."],
+        ["###", "##.", "#.."],
+        ["###", "###", "###", "###"],
+    ]) {
+        const board = { width: 3, height: mask.length, mask };
+        const rules = [
+            { _tag: "RegionSize", size: [...mask.join("")].filter((c) => c === "#").length / 2 },
+        ];
+        for (const pattern of [
+            undefined,
+            "single",
+            "corner",
+            "opposite",
+            "triple",
+            "full",
+            "none",
+        ]) {
+            const edge = mask.length === 4 ? { ...down, cell: [0, 1] } : down;
+            const cell = mask[1]![1] === "#" ? [1, 1] : [1, 0];
+            const clues = pattern ? [edge, { _tag: "Palisade", cell, pattern }] : [edge];
+            const givens =
+                pattern && mask.length === 4
+                    ? [{ cell: [0, 0], direction: "Down", state: "Joined" }]
+                    : [];
+            const p = decodePuzzle({ ...base, board, rules, clues, givens });
+            const expected = new Set<string>();
+            for (let colors = 0; colors < 1 << p.active.length; colors += 2) {
+                const state = Uint8Array.from(p.edges, ({ a, b }) =>
+                    ((colors >> a) ^ (colors >> b)) & 1 ? Separated : Joined,
+                );
+                const labels = validate(p, state);
+                if (labels) expected.add(labels.join());
+            }
+            assert.deepEqual([...solutions(p)].map((l) => l.join()).sort(), [...expected].sort());
+        }
+    }
+});
+
+test("a Twins edge and palisades determine the two halves of the 10x10 board", () => {
+    const input = JSON.parse(readFileSync("fixtures/twins-palisade.json", "utf8"));
+    const result = solve(decodePuzzle(input));
+    assert.equal(result.status, "unique");
+    assert.equal(result.labels.filter((l) => l === 1).length, 50);
+    assert.ok(result.labels.every((l, i) => l !== result.labels[99 - i]));
+});

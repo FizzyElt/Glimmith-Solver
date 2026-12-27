@@ -25,6 +25,12 @@ export function fenceRelations(board: Board): readonly Relation[] {
     return relations.get(board) ?? [];
 }
 
+type Fence = { sites: number[]; options: number[] };
+const fences = new WeakMap<Board, Fence[]>();
+export function fenceOptions(board: Board) {
+    return fences.get(board) ?? [];
+}
+
 export const palisade = definePlugin(
     "Palisade",
     "clues",
@@ -51,6 +57,20 @@ export const palisade = definePlugin(
             const edge = board.edges[i];
             return edge ? (edge.a === cell ? edge.b : edge.a) : -1;
         });
+        // In a two-region puzzle each rotation gives two complementary colorings.
+        // Bit zero represents the center, followed by its active neighbors.
+        const sites = [cell, ...neighbors.filter((i) => i >= 0)];
+        const options: number[] = [];
+        for (const rotation of rotations) {
+            if (neighbors.some((i, k) => i < 0 && !(rotation & (1 << k)))) continue;
+            let mask = 1;
+            for (const [k, i] of neighbors.entries())
+                if (i >= 0 && !(rotation & (1 << k))) mask |= 1 << sites.indexOf(i);
+            options.push(mask, mask ^ ((1 << sites.length) - 1));
+        }
+        const list = fences.get(board) ?? [];
+        list.push({ sites, options });
+        fences.set(board, list);
         const links = relations.get(board) ?? [];
         for (const [i, a] of neighbors.entries())
             for (const [j, b] of neighbors.entries()) {

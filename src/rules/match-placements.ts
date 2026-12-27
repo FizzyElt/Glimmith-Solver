@@ -1,7 +1,7 @@
 import type { SolverContext } from "../engine/context.ts";
 
 import { Separated } from "../engine/model.ts";
-import { shapeKey, type Placement } from "../shapes.ts";
+import { shapeKey, transformCell, type Placement } from "../shapes.ts";
 import { compatiblePlacement } from "./placement-branch.ts";
 
 // A partial region and each of its copies must be disjoint. Keep both directions
@@ -13,7 +13,7 @@ interface Copy {
 }
 
 export function inferMatchPlacements(ctx: SolverContext) {
-    const { active, edges, width, height } = ctx.board;
+    const { active, edges, width } = ctx.board;
     const { roots, sizes } = ctx.regions;
     const largest = Math.max(...sizes);
     if (largest < 2) return;
@@ -36,24 +36,8 @@ export function inferMatchPlacements(ctx: SolverContext) {
                 const to = new Int32Array(active.length).fill(-1);
                 const from = new Int32Array(active.length).fill(-1);
                 for (const i of cells) {
-                    let x = (i % width) - (root % width),
-                        y = Math.floor(i / width) - Math.floor(root / width);
-                    if (d & 1) [x, y] = [y, x];
-                    if (d & 2) x = -x;
-                    if (d & 4) y = -y;
-                    x += target % width;
-                    y += Math.floor(target / width);
-                    const j = y * width + x;
-                    if (
-                        x < 0 ||
-                        x >= width ||
-                        y < 0 ||
-                        y >= height ||
-                        !active[j] ||
-                        i === j ||
-                        selected[j]
-                    )
-                        continue;
+                    const j = transformCell(ctx.board, root, target, d, i);
+                    if (j === -1 || i === j || selected[j]) continue;
                     to[i] = j;
                     from[j] = i;
                 }

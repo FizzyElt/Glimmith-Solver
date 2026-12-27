@@ -1,0 +1,98 @@
+{
+    "version": 1,
+    "board": {
+        "width": 10,
+        "height": 10,
+        "mask": [
+            "##########",
+            "##########",
+            "##########",
+            "##########",
+            "##########",
+            "##########",
+            "##########",
+            "##########",
+            "##########",
+            "##########"
+        ]
+    },
+    "rules": [
+        {
+            "_tag": "RegionSize",
+            "size": 50
+        }
+    ],
+    "clues": [
+        {
+            "cell": [8, 5],
+            "direction": "Right",
+            "_tag": "Twins"
+        },
+        {
+            "_tag": "Palisade",
+            "cell": [7, 4],
+            "pattern": "opposite"
+        },
+        {
+            "_tag": "Palisade",
+            "cell": [7, 6],
+            "pattern": "single"
+        },
+        {
+            "_tag": "Palisade",
+            "cell": [7, 2],
+            "pattern": "triple"
+        },
+        {
+            "_tag": "Palisade",
+            "cell": [5, 2],
+            "pattern": "corner"
+        },
+        {
+            "_tag": "Palisade",
+            "cell": [3, 2],
+            "pattern": "opposite"
+        },
+        {
+            "_tag": "Palisade",
+            "cell": [1, 2],
+            "pattern": "triple"
+        },
+        {
+            "_tag": "Palisade",
+            "cell": [3, 4],
+            "pattern": "single"
+        },
+        {
+            "_tag": "Palisade",
+            "cell": [1, 4],
+            "pattern": "corner"
+        },
+        {
+            "_tag": "Palisade",
+            "cell": [1, 6],
+            "pattern": "triple"
+        },
+        {
+            "_tag": "Palisade",
+            "cell": [3, 6],
+            "pattern": "triple"
+        },
+        {
+            "_tag": "Palisade",
+            "cell": [1, 8],
+            "pattern": "corner"
+        },
+        {
+            "_tag": "Palisade",
+            "cell": [3, 8],
+            "pattern": "corner"
+        },
+        {
+            "_tag": "Palisade",
+            "cell": [5, 6],
+            "pattern": "single"
+        }
+    ],
+    "givens": []
+}

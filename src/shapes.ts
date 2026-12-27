@@ -162,3 +162,23 @@ function placeShapes(shapes: Point[][], { width, height, active, edges }: Board,
 export function maskShapeKey(rows: readonly string[]) {
     return canonical(orientations(readShape(rows)));
 }
+
+// The eight grid isometries that send one specified cell to another.
+export function transformCell(
+    board: Board,
+    anchor: number,
+    target: number,
+    orientation: number,
+    cell: number,
+) {
+    const { width, height, active } = board;
+    let x = (cell % width) - (anchor % width),
+        y = Math.floor(cell / width) - Math.floor(anchor / width);
+    if (orientation & 1) [x, y] = [y, x];
+    if (orientation & 2) x = -x;
+    if (orientation & 4) y = -y;
+    x += target % width;
+    y += Math.floor(target / width);
+    const j = y * width + x;
+    return x < 0 || x >= width || y < 0 || y >= height || !active[j] ? -1 : j;
+}
