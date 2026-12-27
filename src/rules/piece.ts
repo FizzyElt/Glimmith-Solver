@@ -1,10 +1,9 @@
 import { Schema } from "effect";
 
-import type { BranchContext } from "../engine/branches.ts";
-
 import { definePlugin, edgeFields } from "../engine/plugin.ts";
 import { compilePool, maskShapeKey } from "../shapes.ts";
-import { placementBranch, compatiblePlacement, forceCommonEdges } from "./placement-branch.ts";
+import { localOptions } from "./area-options.ts";
+import { compatiblePlacement, forceCommonEdges } from "./placement-branch.ts";
 
 export const piece = definePlugin(
     "Piece",
@@ -27,23 +26,24 @@ export const piece = definePlugin(
             board.edges,
             cell,
         );
-        function options(ctx: BranchContext) {
-            return (ctx.candidates ?? placements).filter(
-                (p) => p.cells.includes(cell) && compatiblePlacement(ctx, p),
-            );
-        }
+        const local = localOptions(board);
+        const first = local.pieces.size === 0;
+        local.pieces.set(cell, placements);
         return {
             *suggest(ctx) {
-                // The pool already covers this cell when present.
-                if (ctx.candidates) return;
-                const candidates = options(ctx);
-                if (candidates.length > 1) yield { branches: candidates.map(placementBranch) };
+                if (first) yield* local.suggest(ctx);
             },
             acceptsPlacement: (p) => !p.cells.includes(cell) || p.key === key,
             validate: (solution) => solution.shapeOf(cell) === key,
             propagate(ctx) {
-                // Only the marked region needs a placement. Other regions may be arbitrary.
-                return forceCommonEdges(ctx, options(ctx));
+                // The first piece handles all local domains, including numbered cells.
+                if (!ctx.candidates) return !first || local.propagate(ctx);
+                return forceCommonEdges(
+                    ctx,
+                    ctx.candidates.filter(
+                        (p) => p.cells.includes(cell) && compatiblePlacement(ctx, p),
+                    ),
+                );
             },
         };
     },

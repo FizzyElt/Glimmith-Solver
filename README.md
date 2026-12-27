@@ -2,6 +2,8 @@
 
 使用 Node.js 26 與 pnpm。執行 `pnpm install` 後，使用 `pnpm dev` 解內建範例，或執行 `pnpm dev path/to/puzzle.json` 讀取自己的題目。
 
+開發者可參考[規則交互推論紀錄](docs/rule-interactions/README.md)，了解多條規則如何共同排除候選與確定邊。
+
 ## 盤面編輯器
 
 執行 `pnpm editor`，開啟 Vite 顯示的本機網址。介面使用 React、SVG 和 StyleX，求解在瀏覽器的 Web Worker 執行。預設載入 [5×6 範例](fixtures/mixed.json)，按「求解」即可查看彩色分區。
@@ -250,6 +252,8 @@ export const count = definePlugin(
 例如，三格直條和三格 L 形符合「混合」的形狀要求，但兩區若共邊，就違反「差異化」。雙生要求兩區同形，因此一定會和差異化衝突。
 
 [3×4 範例](fixtures/differentiation.json) 依圖示分區加上四個面積線索。啟用差異化後有唯一解，共六區。
+
+[10×10 差異化與面積範例](fixtures/area-differentiation.json) 有 36 個數字。求解器會比較各線索的候選區域。兩個候選可以是同一區，也可以完全分開。若分開且共用邊，則須符合差異化或混合等已啟用的相鄰規則。面積列舉超出運算預算時，會捨棄該次不完整的清單，繼續用一般推理與搜尋求解。
 
 ## 兩區推論
 

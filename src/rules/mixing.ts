@@ -11,6 +11,7 @@ export const mixing = definePlugin(
     "rules",
     Schema.Struct({ _tag: Schema.Literal("Mixing") }),
     (_rule, { board }) => ({
+        allowsNeighbors: (p, q) => p.key !== q.key,
         validate({ board, labels, shapeOf }) {
             return board.edges.every(
                 ({ a, b }) => labels[a] === labels[b] || shapeOf(a) !== shapeOf(b),
@@ -27,7 +28,7 @@ export const mixing = definePlugin(
                     v = roots[b]!;
                 if (u !== v && keys.has(u) && keys.get(u) === keys.get(v)) return false;
             }
-            retainSupportedNeighbors(ctx, (p, q) => p.key !== q.key);
+            retainSupportedNeighbors(ctx);
             return true;
         },
     }),

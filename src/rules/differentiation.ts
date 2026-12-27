@@ -12,6 +12,7 @@ export const differentiation = definePlugin(
     "rules",
     Schema.Struct({ _tag: Schema.Literal("Differentiation") }),
     (_, compiler) => ({
+        allowsNeighbors: (p, q) => p.cells.length !== q.cells.length,
         validate({ board, labels, regions }) {
             return board.edges.every(
                 ({ a, b }) =>
@@ -36,7 +37,7 @@ export const differentiation = definePlugin(
                 if (u !== v && known.has(u) && known.get(u) === known.get(v) && !ctx.join(i))
                     return false;
             }
-            retainSupportedNeighbors(ctx, (p, q) => p.cells.length !== q.cells.length);
+            retainSupportedNeighbors(ctx);
             return true;
         },
     }),

@@ -128,3 +128,60 @@ test("12x12 area and shape pairs have one solution without a shape pool", () => 
         assert.equal(solve(puzzle).status, "unique");
     }
 });
+
+test("10x10 differentiation sample resolves every edge without branching", () => {
+    const input = JSON.parse(readFileSync("fixtures/area-differentiation.json", "utf8"));
+    const expected = [
+        "ABCCCCCCDD",
+        "ABBEEFFFFD",
+        "GBBGEFHFFI",
+        "GGGGEFHJKI",
+        "LLLGMMHJKI",
+        "LNNOOOHJKI",
+        "LNOOHHHJKK",
+        "LPPOQRRRSS",
+        "TPUQQQQSSV",
+        "TPPVVVVVVV",
+    ]
+        .join("")
+        .split("")
+        .map((c) => c.charCodeAt(0) - 64);
+    for (const clues of [input.clues, [...input.clues].reverse()]) {
+        const puzzle = decodePuzzle({ ...input, clues });
+        const state = puzzle.initial.slice();
+        assert.ok(propagate(puzzle, state));
+        assert.ok(!state.includes(Unknown));
+        assert.deepEqual(validate(puzzle, state), expected);
+    }
+});
+
+test("incomplete area enumeration falls back without forcing a partial list", () => {
+    const puzzle = decodePuzzle({
+        ...base,
+        board: { width: 10, height: 10 },
+        clues: [area(0, 50)],
+    });
+    const state = puzzle.initial.slice();
+    assert.ok(propagate(puzzle, state));
+    assert.deepEqual(state, puzzle.initial);
+});
+
+test("area and piece supports agree with all 3x2 partitions in either clue order", () => {
+    const all = [...solutions(decodePuzzle(base))];
+    for (const _tag of ["Mixing", "Differentiation"])
+        for (let i = 1; i < 6; i++) {
+            const clues = [area(i, 3), { _tag: "Piece", cell: [0, 0], shape: ["##", "#."] }];
+            for (const order of [clues, [...clues].reverse()]) {
+                const p = decodePuzzle({ ...base, rules: [{ _tag }], clues: order });
+                const expected = all.filter((labels) =>
+                    validate(
+                        p,
+                        Uint8Array.from(p.edges, ({ a, b }) =>
+                            labels[a] === labels[b] ? Joined : Separated,
+                        ),
+                    ),
+                );
+                assert.deepEqual([...solutions(p)].sort(), expected.sort());
+            }
+        }
+});

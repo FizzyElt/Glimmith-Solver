@@ -4,12 +4,11 @@ import type { SolverContext } from "../engine/context.ts";
 
 import { Separated, Unknown } from "../engine/model.ts";
 import { type Compiler, definePlugin, positive, edgeFields } from "../engine/plugin.ts";
-import { areaOptions } from "./area-options.ts";
+import { localOptions, numberedSize } from "./area-options.ts";
 
 // Compile all numbered cells on one board into a shared constraint.
-const groups = new WeakMap<Compiler, Map<number, number>>();
 export function areaAt(compiler: Compiler, cell: number) {
-    return groups.get(compiler)?.get(cell);
+    return numberedSize(compiler.board, cell);
 }
 export const area = definePlugin(
     "Area",
@@ -24,17 +23,16 @@ export const area = definePlugin(
         const cell = y * board.width + x;
         if (x >= board.width || !board.active[cell]) throw new Error("Invalid Area cell");
         compiler.claimSymbol(cell, "Area");
-        const existing = groups.get(compiler);
-        if (existing) {
-            existing.set(cell, size);
-            return;
-        }
-        const numbers = new Map([[cell, size]]);
-        groups.set(compiler, numbers);
+        const local = localOptions(board);
+        const numbers = local.numbers;
+        numbers.set(cell, size);
+        if (numbers.size > 1) return;
         const count = board.active.filter(Boolean).length;
-        const local = areaOptions(board, numbers);
+
         return {
-            suggest: local.suggest,
+            *suggest(ctx) {
+                if (!local.pieces.size) yield* local.suggest(ctx);
+            },
             acceptsPlacement: ({ cells }) =>
                 cells.every((i) => !numbers.has(i) || numbers.get(i) === cells.length),
             validate: ({ labels, regions }) => {
@@ -86,7 +84,7 @@ export const area = definePlugin(
                         if (filled.has(root) && root === possible.roots[b] && !ctx.join(i))
                             return false;
                     }
-                return local.propagate(ctx);
+                return local.pieces.size > 0 || local.propagate(ctx);
             },
         };
     },

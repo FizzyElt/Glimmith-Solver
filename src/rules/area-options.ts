@@ -2,31 +2,51 @@ import type { BranchContext } from "../engine/branches.ts";
 import type { SolverContext } from "../engine/context.ts";
 import type { Board } from "../engine/model.ts";
 
-import { Joined, Separated } from "../engine/model.ts";
 import { shapeKey, type Placement } from "../shapes.ts";
-import { placementBranch } from "./placement-branch.ts";
+import { supportCheck } from "./adjacent-placements.ts";
+import { compatiblePlacement, forceCommonEdges, placementBranch } from "./placement-branch.ts";
 import { shapePairs } from "./shape-pair.ts";
 
-// Enumerate connected regions around a numbered cell. Only expand small areas:
-// larger clues keep the general reachability and size propagation.
-export function areaOptions(board: Board, numbers: Map<number, number>) {
+const groups = new WeakMap<Board, ReturnType<typeof createOptions>>();
+export function numberedSize(board: Board, cell: number) {
+    return groups.get(board)?.numbers.get(cell);
+}
+
+export function localOptions(board: Board) {
+    let group = groups.get(board);
+    if (!group) {
+        group = createOptions(board);
+        groups.set(board, group);
+    }
+    return group;
+}
+
+function createOptions(board: Board) {
+    const numbers = new Map<number, number>();
+    const pieces = new Map<number, readonly Placement[]>();
     const incident = board.active.map(() => [] as number[]);
     for (const [i, { a, b }] of board.edges.entries()) {
         incident[a]!.push(i);
         incident[b]!.push(i);
     }
-    const cache = new Map<number, Placement[]>();
+    // Charge for cells visited in unique partial regions, including failed searches.
+    // Never use a partial enumeration as an exhaustive domain.
+    let remaining = 250_000;
+    const cache = new Map<number, Placement[] | undefined>();
     const domainsByContext = new WeakMap<BranchContext, Map<number, Placement[]>>();
     function around(anchor: number, size: number) {
         const id = size * board.active.length + anchor;
-        const cached = cache.get(id);
-        if (cached) return cached;
-        const options: Placement[] = [];
+        if (cache.has(id)) return cache.get(id);
+        let budget = Math.min(40_000, remaining);
+        const options: Omit<Placement, "key">[] = [];
         const seen = new Set<string>();
         function grow(cells: number[]) {
             const key = cells.join(",");
             if (seen.has(key)) return;
             seen.add(key);
+            budget -= cells.length;
+            remaining -= cells.length;
+            if (budget < 0) return;
             const boundary = new Set<number>(),
                 inside: number[] = [];
             for (const cell of cells)
@@ -39,7 +59,6 @@ export function areaOptions(board: Board, numbers: Map<number, number>) {
                     cells,
                     inside,
                     boundary: [...boundary],
-                    key: shapeKey(cells, board.width),
                 };
                 options.push(p);
                 return;
@@ -49,13 +68,20 @@ export function areaOptions(board: Board, numbers: Map<number, number>) {
                 const next = cells.includes(a) ? b : a;
                 if (numbers.has(next) && numbers.get(next) !== size) continue;
                 grow([...cells, next].sort((a, b) => a - b));
+                if (budget < 0) return;
             }
         }
         grow([anchor]);
-        cache.set(id, options);
-        return options;
+        const complete =
+            budget < 0
+                ? undefined
+                : options.map((p) => ({ ...p, key: shapeKey(p.cells, board.width) }));
+        cache.set(id, complete);
+        return complete;
     }
     return {
+        numbers,
+        pieces,
         *suggest(ctx: BranchContext) {
             for (const options of domainsByContext.get(ctx)?.values() ?? [])
                 if (options.length > 1) yield { branches: options.map(placementBranch) };
@@ -66,23 +92,28 @@ export function areaOptions(board: Board, numbers: Map<number, number>) {
             domainsByContext.set(ctx, domains);
             const { roots } = ctx.regions;
             // Only geometry is cached across branches. Filter against the current edges and rules.
-            const available = new Map<number, Placement[]>();
+            const available = new Map<number, Placement[] | undefined>();
             function options(cell: number, size: number) {
                 const id = size * board.active.length + cell;
                 if (!available.has(id))
                     available.set(
                         id,
-                        around(cell, size).filter(
-                            (p) =>
-                                p.inside.every((i) => ctx.edge(i) !== Separated) &&
-                                p.boundary.every((i) => ctx.edge(i) !== Joined) &&
-                                ctx.allows(p),
-                        ),
+                        around(cell, size)?.filter((p) => compatiblePlacement(ctx, p)),
                     );
-                return available.get(id)!;
+                return available.get(id);
             }
-            for (const [cell, n] of numbers)
-                if (n <= 6) domains.set(roots[cell]!, options(cell, n));
+            for (const [cell, placements] of pieces)
+                domains.set(
+                    roots[cell]!,
+                    placements.filter((p) => compatiblePlacement(ctx, p)),
+                );
+            for (const [cell, n] of numbers) {
+                const root = roots[cell]!;
+                if (domains.has(root)) continue;
+                const list = options(cell, n);
+                if (list) domains.set(root, list);
+            }
+            const supported = supportCheck(ctx, domains);
             const links = shapePairs(board);
             // Every candidate touching a marked edge needs a disjoint partner.
             // Twins determine the partner size even if the far side has no number.
@@ -111,7 +142,7 @@ export function areaOptions(board: Board, numbers: Map<number, number>) {
                             )
                                 return false;
                         }
-                        return true;
+                        return supported(root, p);
                     });
                     if (!kept.length) return false;
                     if (kept.length !== list.length) {
@@ -123,18 +154,15 @@ export function areaOptions(board: Board, numbers: Map<number, number>) {
                         if (!same) continue;
                         const other = roots[a] === root ? b : roots[b] === root ? a : undefined;
                         if (other !== undefined && !domains.has(roots[other]!)) {
-                            domains.set(roots[other]!, options(other, kept[0]!.cells.length));
+                            const list = options(other, kept[0]!.cells.length);
+                            if (!list) continue;
+                            domains.set(roots[other]!, list);
                             changed = true;
                         }
                     }
                 }
             }
-            for (const list of domains.values()) {
-                for (const i of list[0]!.inside)
-                    if (list.every((p) => p.inside.includes(i)) && !ctx.join(i)) return false;
-                for (const i of list[0]!.boundary)
-                    if (list.every((p) => p.boundary.includes(i)) && !ctx.separate(i)) return false;
-            }
+            for (const list of domains.values()) if (!forceCommonEdges(ctx, list)) return false;
             return true;
         },
     };

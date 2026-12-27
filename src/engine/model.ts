@@ -30,6 +30,7 @@ export interface Constraint {
     // Optional exhaustive source, evaluated only if no explicit pool was supplied.
     fallbackPlacements?(): readonly Placement[] | undefined;
     acceptsPlacement?(placement: Placement): boolean;
+    allowsNeighbors?(a: Placement, b: Placement): boolean;
     suggest?(ctx: BranchContext): Iterable<BranchSuggestion>;
     propagate?(ctx: SolverContext): boolean;
     validate(solution: Solution): boolean;
