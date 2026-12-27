@@ -37,6 +37,9 @@ export const inferences = [
         ["HasSameShapePair", "AdjacentDifferentShape"],
         (_, add) => add("Contradiction", true),
     ),
+    defineInference("inequality-conflict", ["HasInequality", "UniformArea"], (_, add) =>
+        add("Contradiction", true),
+    ),
     defineInference(
         "different-pair-conflict",
         ["HasDifferentShapePair", "UniformShape"],

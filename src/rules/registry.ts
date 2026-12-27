@@ -1,5 +1,8 @@
 import { area } from "./area.ts";
+import { loopPattern, brickPattern } from "./border-pattern.ts";
+import { difference } from "./difference.ts";
 import { differentiation } from "./differentiation.ts";
+import { inequality } from "./inequality.ts";
 import { match } from "./match.ts";
 import { mismatch } from "./mismatch.ts";
 import { mixing } from "./mixing.ts";
@@ -11,11 +14,17 @@ import { roseWindow } from "./rose-window.ts";
 import { twins, antiTwins } from "./shape-pair.ts";
 import { shapePool } from "./shape-pool.ts";
 import { solitary } from "./solitary.ts";
+import { watchtower } from "./watchtower.ts";
 
 export const plugins = [
     area,
+    loopPattern,
+    brickPattern,
     differentiation,
+    difference,
+    inequality,
     solitary,
+    watchtower,
     palisade,
     match,
     mismatch,

@@ -541,3 +541,108 @@ test("solve the Match and Solitary fence sample without enabling ShapePool", asy
     await page.getByRole("button", { name: "求解" }).click();
     await expect(page.getByRole("status")).toContainText("唯一解");
 });
+
+test("watchtower at an outer vertex can be changed, saved and erased", async ({ page }) => {
+    await page.goto("/");
+    await page.getByRole("button", { name: "新盤面", exact: true }).click();
+    await page.keyboard.press("w");
+    await page.keyboard.press("1");
+    const point = await page.getByLabel("盤面", { exact: true }).evaluate((el) => {
+        const { x, y } = new DOMPoint(80, 0).matrixTransform((el as SVGSVGElement).getScreenCTM()!);
+        return { x, y };
+    });
+    const clues = () =>
+        page.evaluate(() => JSON.parse(localStorage.getItem("glimmith:draft:v1")!).clues);
+    await page.mouse.click(point.x, point.y);
+    await expect.poll(clues).toEqual([{ _tag: "Watchtower", vertex: [1, 0], count: 1 }]);
+    await page.getByRole("button", { name: "望塔 2 點" }).click();
+    await page.mouse.click(point.x, point.y);
+    await expect.poll(clues).toEqual([{ _tag: "Watchtower", vertex: [1, 0], count: 2 }]);
+    await page.mouse.click(point.x, point.y, { button: "right" });
+    await expect.poll(clues).toEqual([]);
+});
+
+test("inequality changes direction on an edge and solves the sample", async ({ page }) => {
+    await page.goto("/");
+    const click = (name: string) => page.getByRole("button", { name, exact: true }).click();
+    await click("新盤面");
+    await click("不等號");
+    const { x, y } = await page.getByLabel("盤面", { exact: true }).evaluate((el) => {
+        const p = new DOMPoint(40, 80).matrixTransform((el as SVGSVGElement).getScreenCTM()!);
+        return { x: p.x, y: p.y };
+    });
+    const clues = () =>
+        page.evaluate(() => JSON.parse(localStorage.getItem("glimmith:draft:v1")!).clues);
+    await page.mouse.click(x, y);
+    await expect.poll(clues).toEqual([{ _tag: "Inequality", cell: [0, 0], direction: "Down" }]);
+    await page.keyboard.press("i");
+    await page.mouse.click(x, y);
+    await expect.poll(clues).toEqual([{ _tag: "Inequality", cell: [0, 1], direction: "Up" }]);
+    await page.mouse.click(x, y, { button: "right" });
+    await expect.poll(clues).toEqual([]);
+    await click("載入範例");
+    await page.getByRole("menuitem", { name: /不等號/ }).click();
+    await click("求解");
+    await expect(page.getByRole("status")).toContainText("35 個區域");
+    await expect(page.getByRole("status")).toContainText("唯一解");
+});
+
+test("loop and brick patterns toggle independently, persist, clear and solve", async ({ page }) => {
+    await page.goto("/");
+    await page.getByRole("button", { name: "新盤面", exact: true }).click();
+    await openSettings(page);
+    const loop = page.getByRole("switch", { name: "環紋", exact: true });
+    const brick = page.getByRole("switch", { name: "磚紋", exact: true });
+    await loop.click();
+    await brick.click();
+    await expect(loop).toBeChecked();
+    await expect(brick).toBeChecked();
+    await page.reload();
+    await openSettings(page);
+    await expect(loop).toBeChecked();
+    await expect(brick).toBeChecked();
+    await page.getByRole("button", { name: "清除全域規則" }).click();
+    await expect(loop).not.toBeChecked();
+    await expect(brick).not.toBeChecked();
+    for (const name of ["loop", "brick"]) {
+        await page.locator("input[type=file]").setInputFiles("fixtures/" + name + "-pattern.json");
+        await expect(loop).toBeChecked({ checked: name === "loop" });
+        await expect(brick).toBeChecked({ checked: name === "brick" });
+        await page.getByRole("button", { name: "求解", exact: true }).click();
+        await expect(page.getByRole("status")).toContainText("唯一解");
+        await page.getByRole("button", { name: "編輯", exact: true }).click();
+    }
+});
+
+test("difference supports zero, editing, removal and the shape pool example", async ({ page }) => {
+    await page.goto("/");
+    const click = (name: string) => page.getByRole("button", { name, exact: true }).click();
+    await click("新盤面");
+    await page.keyboard.press("d");
+    await page.keyboard.press("0");
+    const board = page.getByLabel("盤面", { exact: true });
+    const { x, y } = await board.evaluate((el) => {
+        const p = new DOMPoint(80, 40).matrixTransform((el as SVGSVGElement).getScreenCTM()!);
+        return { x: p.x, y: p.y };
+    });
+    const clues = () =>
+        page.evaluate(() => JSON.parse(localStorage.getItem("glimmith:draft:v1")!).clues);
+    await page.mouse.click(x, y);
+    await page.mouse.move(0, 0);
+    await expect(board.getByText("0", { exact: true })).toBeVisible();
+    await expect
+        .poll(clues)
+        .toEqual([{ _tag: "Difference", cell: [0, 0], direction: "Right", value: 0 }]);
+    await page.keyboard.press("]");
+    await page.mouse.click(x, y);
+    await expect
+        .poll(clues)
+        .toEqual([{ _tag: "Difference", cell: [0, 0], direction: "Right", value: 1 }]);
+    await page.mouse.click(x, y, { button: "right" });
+    await expect.poll(clues).toEqual([]);
+    await click("載入範例");
+    await page.getByRole("menuitem", { name: /差值/ }).click();
+    await click("求解");
+    await expect(page.getByRole("status")).toContainText("29 個區域");
+    await expect(page.getByRole("status")).toContainText("唯一解");
+});

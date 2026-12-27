@@ -4,6 +4,7 @@ import type { SolverContext } from "../engine/context.ts";
 
 import { type Constraint, Unknown } from "../engine/model.ts";
 import { type Compiler, definePlugin, positive } from "../engine/plugin.ts";
+import { compilePool } from "../shapes.ts";
 
 export const regionSize = definePlugin(
     "RegionSize",
@@ -31,6 +32,13 @@ function bounds(compiler: Compiler, min: number, max: number): Omit<Constraint, 
     if (min === max) compiler.addFact("FixedArea", min);
     const accepts = (n: number) => n >= min && n <= max;
     return {
+        fallbackPlacements(facts) {
+            if (!facts.HasInequality || max > 3) return;
+            const { width, height, active, edges } = compiler.board;
+            // All connected shapes of up to three cells, including both triominoes.
+            return compilePool([["#"], ["##"], ["###"], ["##", "#."]], width, height, active, edges)
+                .placements;
+        },
         acceptsPlacement: (c) => accepts(c.cells.length),
         validate: ({ regions }) => regions.every((region) => accepts(region.length)),
         propagate: (ctx) => propagateBounds(ctx, min, max),

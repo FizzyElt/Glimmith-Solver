@@ -19,6 +19,7 @@ export interface Facts {
     AdjacentDifferentShape: true;
     AdjacentDifferentArea: true;
     HasSameShapePair: true;
+    HasInequality: true;
     HasDifferentShapePair: true;
     JoinAllEdges: true;
     Contradiction: true;

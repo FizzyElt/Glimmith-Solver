@@ -18,7 +18,7 @@ import type { BoardSide, Draft } from "./model.ts";
 
 import { kinds } from "../rules/rose-window.ts";
 import { maskShapeKey } from "../shapes.ts";
-import { addShape, flipShape, rotateShape } from "./model.ts";
+import { addShape, flipShape, rotateShape, isComparison } from "./model.ts";
 import { roseLabels } from "./roses.ts";
 import { editorStore, hasGlobalRules } from "./store.ts";
 import { s } from "./styles.ts";
@@ -594,6 +594,27 @@ export function Settings() {
                     <div {...stylex.props(s.small)}>共邊的區域必須面積不同</div>
                     <div {...stylex.props(s.divider)} />
                     <div {...stylex.props(s.row, s.between)}>
+                        環紋
+                        <Toggle
+                            label="環紋"
+                            on={d.loopPattern}
+                            click={() => editorStore.trigger.toggleRule({ rule: "loopPattern" })}
+                        />
+                    </div>
+                    <div {...stylex.props(s.small)}>不能有正好 3 條邊框交會的點</div>
+                    <div {...stylex.props(s.divider)} />
+                    <div {...stylex.props(s.row, s.between)}>
+                        磚紋
+                        <Toggle
+                            label="磚紋"
+                            on={d.brickPattern}
+                            click={() => editorStore.trigger.toggleRule({ rule: "brickPattern" })}
+                        />
+                    </div>
+                    <div {...stylex.props(s.small)}>不能有正好 4 條邊框交會的點</div>
+                    <div {...stylex.props(s.small)}>兩種規則都計入外框與缺格邊界</div>
+                    <div {...stylex.props(s.divider)} />
+                    <div {...stylex.props(s.row, s.between)}>
                         獨居
                         <Toggle
                             label="獨居"
@@ -652,6 +673,18 @@ export function Settings() {
                     </div>
                     <div {...stylex.props(s.row, s.between, s.small)}>
                         圍欄<span>{Object.keys(d.fences).length}</span>
+                    </div>
+                    <div {...stylex.props(s.row, s.between, s.small)}>
+                        差值
+                        <span>
+                            {Object.values(d.marks).filter((m) => typeof m === "number").length}
+                        </span>
+                    </div>
+                    <div {...stylex.props(s.row, s.between)}>
+                        不等號<span>{Object.values(d.marks).filter(isComparison).length}</span>
+                    </div>
+                    <div {...stylex.props(s.row, s.between, s.small)}>
+                        望塔<span>{Object.keys(d.towers).length}</span>
                     </div>
                     {kinds.map((kind) => {
                         const count = Object.values(d.roses).filter((k) => k === kind).length;

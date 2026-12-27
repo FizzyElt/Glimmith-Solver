@@ -1,0 +1,64 @@
+import { Schema } from "effect";
+
+import { type Board, Separated } from "../engine/model.ts";
+import { definePlugin, edgeFields } from "../engine/plugin.ts";
+import { retainSupportedNeighbors } from "./adjacent-placements.ts";
+import { closedRegions } from "./closed-regions.ts";
+
+type Comparison = { large: number; small: number };
+const comparisons = new WeakMap<Board, Map<number, Comparison>>();
+
+export const inequality = definePlugin(
+    "Inequality",
+    "clues",
+    Schema.Struct({ _tag: Schema.Literal("Inequality"), ...edgeFields }),
+    (data, compiler) => {
+        const { board } = compiler;
+        const edge = compiler.edgeIndex(data);
+        const forward = data.direction === "Right" || data.direction === "Down";
+        if (!compiler.claim("boundary-symbol:" + edge, forward ? "Greater" : "Less")) return;
+        compiler.setEdge(edge, Separated);
+        const { a, b } = board.edges[edge]!;
+        const links = comparisons.get(board) ?? new Map<number, Comparison>();
+        links.set(edge, forward ? { large: a, small: b } : { large: b, small: a });
+        if (links.size > 1) return;
+        comparisons.set(board, links);
+        compiler.addFact("HasInequality", true);
+        return {
+            validate: ({ labels, regions }) =>
+                [...links.values()].every(
+                    ({ large, small }) =>
+                        regions[labels[large]! - 1]!.length > regions[labels[small]! - 1]!.length,
+                ),
+            propagate(ctx) {
+                if (ctx.candidates) {
+                    // Differentiation already checks all registered neighbor constraints.
+                    if (!ctx.facts.AdjacentDifferentArea) retainSupportedNeighbors(ctx);
+                    return true;
+                }
+                const { roots, sizes } = ctx.regions;
+                const closed = closedRegions(ctx);
+                const possible = ctx.possibleRegions();
+                for (const { large, small } of links.values()) {
+                    const root = roots[large]!;
+                    const max = closed.get(root)?.length ?? possible.sizes[possible.roots[large]!]!;
+                    if (root === roots[small] || max <= sizes[roots[small]!]!) return false;
+                }
+                return true;
+            },
+            allowsNeighbors(p, q) {
+                for (const edge of p.boundary) {
+                    const link = links.get(edge);
+                    if (!link || !q.boundary.includes(edge)) continue;
+                    if (
+                        p.cells.includes(link.large)
+                            ? p.cells.length <= q.cells.length
+                            : q.cells.length <= p.cells.length
+                    )
+                        return false;
+                }
+                return true;
+            },
+        };
+    },
+);

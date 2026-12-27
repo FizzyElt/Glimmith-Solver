@@ -27,7 +27,7 @@ function shapePair(name: string, requireSame: boolean) {
         Schema.Struct({ ...edgeFields, _tag: Schema.Literal(name) }),
         (data, compiler) => {
             const index = compiler.edgeIndex(data);
-            if (!compiler.claim("shape-pair:" + index, name)) return;
+            if (!compiler.claim("boundary-symbol:" + index, name)) return;
             compiler.setEdge(index, Separated);
             const { a, b } = compiler.board.edges[index]!;
             compiler.addFact(requireSame ? "HasSameShapePair" : "HasDifferentShapePair", true);

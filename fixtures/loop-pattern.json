@@ -1,0 +1,7 @@
+{
+    "version": 1,
+    "board": { "width": 3, "height": 3 },
+    "rules": [{ "_tag": "LoopPattern" }],
+    "clues": [{ "_tag": "Area", "cell": [1, 1], "size": 1 }],
+    "givens": []
+}

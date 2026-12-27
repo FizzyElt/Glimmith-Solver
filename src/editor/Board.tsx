@@ -4,12 +4,85 @@ import { useEffect, useRef, useState } from "react";
 
 import type { RoseKind } from "../rules/rose-window.ts";
 
-import { addShape, id } from "./model.ts";
+import { addShape, hasVertex, id, isMark, isComparison, type Comparison } from "./model.ts";
 import { FenceIcon, names } from "./Palisade.tsx";
 import { isRose } from "./roses.ts";
 import { ShapeDialog } from "./Settings.tsx";
 import { editorStore, getActiveAreaCell } from "./store.ts";
 import { s } from "./styles.ts";
+
+export function DifferenceIcon({ value, size = 23 }: { value: number; size?: number }) {
+    return (
+        <svg width={size} height={size} viewBox="-20 -20 40 40" aria-hidden>
+            <path
+                d="M0 -19 L19 0 L0 19 L-19 0 Z"
+                fill="#fff6e5"
+                stroke="#14172b"
+                strokeWidth="2"
+                strokeLinejoin="round"
+            />
+            <text
+                x="0"
+                y="0"
+                textAnchor="middle"
+                dominantBaseline="central"
+                fontWeight="700"
+                fontSize={Math.min(18, 36 / String(value).length)}
+                fill="#19192b"
+            >
+                {value}
+            </text>
+        </svg>
+    );
+}
+
+export function InequalityIcon({
+    mark,
+    down = false,
+    size = 22,
+}: {
+    mark: Comparison;
+    down?: boolean;
+    size?: number;
+}) {
+    return (
+        <svg width={size} height={size} viewBox="-16 -16 32 32" aria-hidden>
+            <circle r="15" fill="#fff6e5" stroke="#14172b" strokeWidth="2" />
+            <path
+                d="M-5 -9 L8 0 L-5 9"
+                transform={`rotate(${(down ? 90 : 0) + (mark === "Less" ? 180 : 0)})`}
+                fill="none"
+                stroke="#19192b"
+                strokeWidth="2.6"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+            />
+        </svg>
+    );
+}
+
+export function TowerIcon({ count, size = 22 }: { count: number; size?: number }) {
+    const dots =
+        count === 1
+            ? [[0, 0]]
+            : count === 4
+              ? [
+                    [-5, -5],
+                    [5, 5],
+                    [-5, 5],
+                    [5, -5],
+                ]
+              : [[-5, 5], [5, -5], ...(count === 3 ? [[0, 0]] : [])];
+    return (
+        <svg width={size} height={size} viewBox="-16 -16 32 32" aria-hidden>
+            <circle r="15" fill="#fff6e5" stroke="#14172b" strokeWidth="2" />
+            <circle r="12.5" fill="none" stroke="#544a49" />
+            {dots.map(([x, y], i) => (
+                <circle key={i} cx={x} cy={y} r="2.6" fill="#19192b" />
+            ))}
+        </svg>
+    );
+}
 
 export function SymbolIcon({ same, size = 21 }: { same: boolean; size?: number }) {
     return (
@@ -84,6 +157,7 @@ export function RoseIcon({ kind, size = 21 }: { kind: RoseKind; size?: number })
 }
 
 interface DragState {
+    tower?: boolean;
     on: boolean;
     erase: boolean;
     seen: Set<string>;
@@ -103,6 +177,8 @@ interface PanState {
 
 export function Board() {
     const draft = useSelector(editorStore, (snap) => snap.context.draft);
+    const differenceValue = useSelector(editorStore, (s) => s.context.differenceValue);
+    const towerCount = useSelector(editorStore, (s) => s.context.towerCount);
     const pattern = useSelector(editorStore, (snap) => snap.context.pattern);
     const lastPiece = useSelector(editorStore, (snap) => snap.context.lastPiece);
     const areaValue = useSelector(editorStore, (snap) => snap.context.areaValue);
@@ -212,6 +288,49 @@ export function Board() {
             x = Math.floor(u),
             y = Math.floor(v);
 
+        const tx = Math.round(u),
+            ty = Math.round(v),
+            vertex = tx + "," + ty;
+        const nearTower = Math.hypot(u - tx, v - ty) < 0.24 && draft.towers[vertex] !== undefined;
+        if (
+            tool === "watchtower" ||
+            drag.current?.tower ||
+            (nearTower && (tool === "erase" || event.button === 2 || drag.current?.erase))
+        ) {
+            editorStore.trigger.setHoveredCell({ location: null });
+            if (start) {
+                event.currentTarget.setPointerCapture(event.pointerId);
+                drag.current = {
+                    tower: true,
+                    on: true,
+                    erase:
+                        tool === "erase" ||
+                        event.button === 2 ||
+                        draft.towers[vertex] === towerCount,
+                    seen: new Set(),
+                    edgeAxis: null,
+                    edgeLine: 0,
+                    shiftLock: false,
+                };
+            }
+            if (Math.hypot(u - tx, v - ty) > 0.4 || !hasVertex(rows, tx, ty)) {
+                setHover("");
+                return;
+            }
+            const key = "tower:" + vertex;
+            setHover(key);
+            const stroke = drag.current;
+            if (stroke && !stroke.seen.has(key)) {
+                editorStore.trigger.applyTower({
+                    key: vertex,
+                    erase: stroke.erase,
+                    pushHistory: !stroke.seen.size,
+                });
+                stroke.seen.add(key);
+            }
+            return;
+        }
+
         if (x < 0 || y < 0 || x >= w || y >= h) {
             setHover("");
             editorStore.trigger.setHoveredCell({ location: null });
@@ -251,23 +370,17 @@ export function Board() {
                     draft.fences[location] === pattern
                 ) {
                     erase = true;
-                } else if (
-                    tool === "Separated" ||
-                    tool === "Joined" ||
-                    tool === "Twins" ||
-                    tool === "AntiTwins"
-                ) {
+                } else if (isMark(tool) || tool === "difference") {
                     const a0 = down ? x : Math.round(u) - 1;
                     const b0 = down ? Math.round(v) - 1 : y;
-                    if (draft.marks[id(a0, b0, down)] === tool) erase = true;
+                    if (
+                        draft.marks[id(a0, b0, down)] ===
+                        (tool === "difference" ? differenceValue : tool)
+                    )
+                        erase = true;
                 }
             }
-            const isEdgeStart =
-                !erase &&
-                (tool === "Separated" ||
-                    tool === "Joined" ||
-                    tool === "Twins" ||
-                    tool === "AntiTwins");
+            const isEdgeStart = !erase && (isMark(tool) || tool === "difference");
             drag.current = {
                 on: !active(x, y),
                 erase,
@@ -354,9 +467,9 @@ export function Board() {
         const i = y * w + x,
             lit = hover === key && !labels;
         const eraseLit = lit && erasing;
-        const eraseHasTarget = eraseLit && !!mark;
+        const eraseHasTarget = eraseLit && mark !== undefined;
         const joined = labels ? labels[i] === labels[i + (down ? w : 1)] : mark === "Joined";
-        const hard = outer || (!joined && (!!mark || !!labels));
+        const hard = outer || (!joined && (mark !== undefined || !!labels));
         const color = eraseHasTarget
             ? "#ff7b72"
             : eraseLit
@@ -405,34 +518,40 @@ export function Board() {
                 strokeDasharray={hard || (lit && !eraseLit) || eraseHasTarget ? undefined : "5 6"}
             />,
         );
-        if (mark === "Twins" || mark === "AntiTwins")
+        const preview =
+            lit && !erasing && !outer
+                ? tool === "difference"
+                    ? differenceValue
+                    : isMark(tool)
+                      ? tool
+                      : undefined
+                : undefined;
+        const symbol = preview ?? mark;
+        if (
+            typeof symbol === "number" ||
+            isComparison(symbol) ||
+            symbol === "Twins" ||
+            symbol === "AntiTwins"
+        ) {
+            const size = typeof symbol === "number" ? 42 : 34;
             symbols.push(
                 <g
                     key={key}
-                    transform={`translate(${cx - 17} ${cy - 17})`}
-                    opacity={eraseHasTarget ? 0.35 : undefined}
-                >
-                    <SymbolIcon same={mark === "Twins"} size={34} />
-                </g>,
-            );
-        if (
-            lit &&
-            !erasing &&
-            !outer &&
-            (tool === "Twins" || tool === "AntiTwins") &&
-            mark !== tool
-        )
-            symbols.push(
-                <g
-                    key={"preview-" + key}
-                    transform={`translate(${cx - 17} ${cy - 17})`}
-                    opacity={0.45}
+                    transform={`translate(${cx - size / 2} ${cy - size / 2})`}
+                    opacity={eraseHasTarget ? 0.35 : symbol !== mark ? 0.65 : 1}
                     pointerEvents="none"
                 >
-                    <SymbolIcon same={tool === "Twins"} size={34} />
+                    {typeof symbol === "number" ? (
+                        <DifferenceIcon value={symbol} size={size} />
+                    ) : isComparison(symbol) ? (
+                        <InequalityIcon mark={symbol} down={down} size={size} />
+                    ) : (
+                        <SymbolIcon same={symbol === "Twins"} size={size} />
+                    )}
                 </g>,
             );
-        if (mark === "Joined")
+        }
+        if (symbol === "Joined")
             symbols.push(
                 <path
                     key={key}
@@ -653,6 +772,23 @@ export function Board() {
             line(x, y, false, !active(x + 1, y));
             line(x, y, true, !active(x, y + 1));
         }
+    }
+
+    const preview = !labels && hover.startsWith("tower:") ? hover.slice(6) : "";
+    const towers = { ...draft.towers };
+    if (preview && !erasing && tool === "watchtower") towers[preview] = towerCount;
+    for (const [key, count] of Object.entries(towers)) {
+        const [x, y] = key.split(",").map(Number) as [number, number];
+        symbols.push(
+            <g
+                key={"tower:" + key}
+                transform={`translate(${x * 80 - 16},${y * 80 - 16})`}
+                opacity={key === preview ? (erasing ? 0.35 : 0.75) : 1}
+                pointerEvents="none"
+            >
+                <TowerIcon count={count} size={32} />
+            </g>,
+        );
     }
 
     const endGesture = () => {

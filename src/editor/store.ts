@@ -11,6 +11,7 @@ import {
     cycleToolVariant,
     expandSide,
     fromJSON,
+    isMark,
     moveActiveCell,
     resize,
     stepAreaValue,
@@ -57,6 +58,8 @@ export interface EditorContext {
     future: Draft[];
     tool: Tool;
     lastRose: RoseKind;
+    differenceValue: number;
+    towerCount: number;
     pattern: Pattern;
     lastPiece: string[] | null;
     areaValue: number;
@@ -109,6 +112,8 @@ export function hasGlobalRules(d: Draft): boolean {
         d.mismatch ||
         d.mixing ||
         d.differentiation ||
+        d.loopPattern ||
+        d.brickPattern ||
         d.solitary ||
         d.pool ||
         d.shapes.length,
@@ -147,6 +152,8 @@ export function createEditorStore(initialDraft: Draft = fromJSON(mixed)) {
             future: [],
             tool: "cell",
             lastRose: "red",
+            differenceValue: 1,
+            towerCount: 2,
             pattern: "corner",
             lastPiece: null,
             areaValue: 3,
@@ -173,6 +180,28 @@ export function createEditorStore(initialDraft: Draft = fromJSON(mixed)) {
                 error: "",
                 notice: "",
             }),
+            setDifference: (ctx, event: { value: number }): EditorContext => ({
+                ...ctx,
+                differenceValue: Math.min(4096, Math.max(0, event.value)),
+            }),
+            setTowerCount: (ctx, event: { count: number }): EditorContext => ({
+                ...ctx,
+                towerCount: event.count,
+            }),
+            applyTower: (
+                ctx,
+                event: { key: string; erase: boolean; pushHistory: boolean },
+            ): EditorContext => {
+                const towers = { ...ctx.draft.towers };
+                if (event.erase) {
+                    if (!(event.key in towers)) return ctx;
+                    delete towers[event.key];
+                } else {
+                    if (towers[event.key] === ctx.towerCount) return ctx;
+                    towers[event.key] = ctx.towerCount;
+                }
+                return withDraft(ctx, { ...ctx.draft, towers }, event.pushHistory);
+            },
             setPattern: (ctx, event: { pattern: Pattern }): EditorContext => ({
                 ...ctx,
                 pattern: event.pattern,
@@ -196,6 +225,16 @@ export function createEditorStore(initialDraft: Draft = fromJSON(mixed)) {
                         areaTyping: { digits: "", time: 0, cell: null },
                     };
                 }
+                if (ctx.tool === "difference")
+                    return {
+                        ...ctx,
+                        differenceValue: Math.min(
+                            4096,
+                            Math.max(0, ctx.differenceValue + event.delta),
+                        ),
+                    };
+                if (ctx.tool === "watchtower")
+                    return { ...ctx, towerCount: ((ctx.towerCount + event.delta + 3) % 4) + 1 };
                 const next = cycleToolVariant(ctx.tool, ctx.pattern, event.delta);
                 if (!next) return ctx;
                 return {
@@ -232,14 +271,10 @@ export function createEditorStore(initialDraft: Draft = fromJSON(mixed)) {
                 if (event.erase) {
                     if (!(event.key in nextMarks)) return ctx;
                     delete nextMarks[event.key];
-                } else if (
-                    ctx.tool === "Separated" ||
-                    ctx.tool === "Joined" ||
-                    ctx.tool === "Twins" ||
-                    ctx.tool === "AntiTwins"
-                ) {
-                    if (nextMarks[event.key] === ctx.tool) return ctx;
-                    nextMarks[event.key] = ctx.tool;
+                } else if (isMark(ctx.tool) || ctx.tool === "difference") {
+                    const mark = ctx.tool === "difference" ? ctx.differenceValue : ctx.tool;
+                    if (nextMarks[event.key] === mark) return ctx;
+                    nextMarks[event.key] = mark;
                 } else {
                     return ctx;
                 }
@@ -423,7 +458,15 @@ export function createEditorStore(initialDraft: Draft = fromJSON(mixed)) {
             toggleRule: (
                 ctx,
                 event: {
-                    rule: "match" | "mismatch" | "mixing" | "differentiation" | "solitary" | "pool";
+                    rule:
+                        | "match"
+                        | "mismatch"
+                        | "mixing"
+                        | "differentiation"
+                        | "loopPattern"
+                        | "brickPattern"
+                        | "solitary"
+                        | "pool";
                 },
             ): EditorContext =>
                 withDraft(ctx, { ...ctx.draft, [event.rule]: !ctx.draft[event.rule] }, true),
@@ -446,6 +489,8 @@ export function createEditorStore(initialDraft: Draft = fromJSON(mixed)) {
                         mismatch: false,
                         mixing: false,
                         differentiation: false,
+                        loopPattern: false,
+                        brickPattern: false,
                         solitary: false,
                         pool: false,
                         shapes: [],
@@ -459,6 +504,7 @@ export function createEditorStore(initialDraft: Draft = fromJSON(mixed)) {
                         ...ctx.draft,
                         rows: ctx.draft.rows.map((r) => "#".repeat(r.length)),
                         marks: {},
+                        towers: {},
                         roses: {},
                         areas: {},
                         fences: {},
@@ -468,6 +514,8 @@ export function createEditorStore(initialDraft: Draft = fromJSON(mixed)) {
                         mismatch: false,
                         mixing: false,
                         differentiation: false,
+                        loopPattern: false,
+                        brickPattern: false,
                         solitary: false,
                         rectangle: null,
                         shapes: [],
@@ -501,6 +549,7 @@ export function createEditorStore(initialDraft: Draft = fromJSON(mixed)) {
                     {
                         ...ctx.draft,
                         marks: {},
+                        towers: {},
                         roses: {},
                         areas: {},
                         fences: {},

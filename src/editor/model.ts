@@ -1,20 +1,43 @@
 import { decodePuzzle } from "../puzzle.ts";
 import { patternNames, type Pattern } from "../rules/palisade.ts";
 import { kinds, type RoseKind } from "../rules/rose-window.ts";
+import { touchingCells } from "../rules/watchtower.ts";
 import { maskShapeKey } from "../shapes.ts";
 
-export type Mark = "Twins" | "AntiTwins" | "Joined" | "Separated";
-export type Tool = RoseKind | Mark | "palisade" | "area" | "piece" | "cell" | "erase";
+export type Comparison = "Greater" | "Less";
+export type Mark = Comparison | "Twins" | "AntiTwins" | "Joined" | "Separated";
+export type Tool =
+    | "difference"
+    | "watchtower"
+    | RoseKind
+    | Mark
+    | "palisade"
+    | "area"
+    | "piece"
+    | "cell"
+    | "erase";
 export type BoardSide = "top" | "bottom" | "left" | "right";
 export const lineTools = ["Separated", "Joined"] as const;
 export const boundaryTools = ["Twins", "AntiTwins"] as const;
 
-export function canCycleTool(tool: Tool): boolean {
+export function isComparison(tool: string | number | undefined): tool is Comparison {
+    return tool === "Greater" || tool === "Less";
+}
+export function isMark(tool: Tool): tool is Mark {
     return (
+        isComparison(tool) ||
         tool === "Separated" ||
         tool === "Joined" ||
         tool === "Twins" ||
-        tool === "AntiTwins" ||
+        tool === "AntiTwins"
+    );
+}
+
+export function canCycleTool(tool: Tool): boolean {
+    return (
+        tool === "difference" ||
+        isMark(tool) ||
+        tool === "watchtower" ||
         tool === "palisade" ||
         kinds.some((kind) => kind === tool)
     );
@@ -25,6 +48,7 @@ export function cycleToolVariant(
     pattern: Pattern,
     step: 1 | -1,
 ): { tool: Tool; pattern: Pattern } | null {
+    if (isComparison(tool)) return { tool: tool === "Greater" ? "Less" : "Greater", pattern };
     if (tool === "Separated" || tool === "Joined") {
         const index = lineTools.indexOf(tool);
         return {
@@ -110,18 +134,22 @@ export function flipShape(rows: string[]): string[] {
 }
 
 export interface Draft {
+    towers: Record<string, number>;
     areas: Record<string, number>;
     fences: Record<string, Pattern>;
     pieces: Record<string, string[]>;
     roses: Record<string, RoseKind>;
     rows: string[];
-    marks: Record<string, Mark>;
+    // Numeric marks encode absolute area differences, including zero.
+    marks: Record<string, Mark | number>;
     shapes: string[][];
     pool: boolean;
     match: boolean;
     mismatch: boolean;
     mixing: boolean;
     differentiation: boolean;
+    loopPattern: boolean;
+    brickPattern: boolean;
     solitary: boolean;
     rectangle: "Rectangle" | "NonRectangle" | null;
     limit:
@@ -135,6 +163,18 @@ export const id = (x: number, y: number, down: boolean) => [x, y, Number(down)].
 export function position(key: string) {
     const [x, y, d] = key.split(",").map(Number) as [number, number, number];
     return { x, y, down: !!d };
+}
+
+export function hasVertex(rows: string[], x: number, y: number) {
+    return touchingCells(x, y, rows[0]!.length, (col, row) => rows[row]?.[col] === "#").length > 0;
+}
+function shiftTowers(d: Draft, rows: string[], dx = 0, dy = 0) {
+    const towers: Draft["towers"] = {};
+    for (const [key, count] of Object.entries(d.towers)) {
+        const { x, y } = position(key);
+        if (hasVertex(rows, x + dx, y + dy)) towers[[x + dx, y + dy].join(",")] = count;
+    }
+    return towers;
 }
 
 export function resize(
@@ -164,7 +204,7 @@ export function resize(
     const fences = Object.fromEntries(Object.entries(d.fences).filter(inside));
     const pieces = Object.fromEntries(Object.entries(d.pieces).filter(inside));
     const roses = Object.fromEntries(Object.entries(d.roses).filter(inside));
-    return { ...d, rows, marks, roses, pieces, fences, areas };
+    return { ...d, rows, towers: shiftTowers(d, rows), marks, roses, pieces, fences, areas };
 }
 
 export function expandSide(d: Draft, side: BoardSide, delta: 1 | -1): Draft {
@@ -218,6 +258,7 @@ export function expandSide(d: Draft, side: BoardSide, delta: 1 | -1): Draft {
         ...d,
         rows,
         marks,
+        towers: shiftTowers(d, rows, dx, dy),
         areas: shiftCells(d.areas),
         fences: shiftCells(d.fences),
         pieces: shiftCells(d.pieces),
@@ -231,9 +272,22 @@ export function toJSON(d: Draft) {
         rules = [];
     for (const [key, mark] of Object.entries(d.marks)) {
         const { x, y, down } = position(key);
+        if (isComparison(mark)) {
+            const reverse = mark === "Less";
+            const cell = reverse ? [x + Number(!down), y + Number(down)] : [x, y];
+            const direction = reverse ? (down ? "Up" : "Left") : down ? "Down" : "Right";
+            clues.push({ _tag: "Inequality" as const, cell, direction });
+            continue;
+        }
         const edge = { cell: [x, y], direction: down ? "Down" : "Right" };
-        if (mark === "Joined" || mark === "Separated") givens.push({ ...edge, state: mark });
+        if (typeof mark === "number")
+            clues.push({ ...edge, _tag: "Difference" as const, value: mark });
+        else if (mark === "Joined" || mark === "Separated") givens.push({ ...edge, state: mark });
         else clues.push({ ...edge, _tag: mark });
+    }
+    for (const [key, count] of Object.entries(d.towers)) {
+        const { x, y } = position(key);
+        clues.push({ _tag: "Watchtower" as const, vertex: [x, y], count });
     }
     for (const [key, size] of Object.entries(d.areas)) {
         const { x, y } = position(key);
@@ -257,6 +311,8 @@ export function toJSON(d: Draft) {
     if (d.mismatch) rules.push({ _tag: "Mismatch" as const });
     if (d.mixing) rules.push({ _tag: "Mixing" as const });
     if (d.differentiation) rules.push({ _tag: "Differentiation" as const });
+    if (d.loopPattern) rules.push({ _tag: "LoopPattern" as const });
+    if (d.brickPattern) rules.push({ _tag: "BrickPattern" as const });
     if (d.rectangle) rules.push({ _tag: d.rectangle });
     if (d.solitary) rules.push({ _tag: "Solitary" as const });
     if (d.pool) rules.push({ _tag: "ShapePool" as const, shapes: d.shapes });
@@ -272,11 +328,16 @@ export function toJSON(d: Draft) {
 export function fromJSON(input: unknown): Draft {
     const { width, height } = decodePuzzle(input);
     const { board, clues, givens, rules } = input as ReturnType<typeof toJSON>;
+    const towers: Draft["towers"] = {};
     const marks: Draft["marks"] = {};
     const areas: Draft["areas"] = {};
     const fences: Draft["fences"] = {};
     const pieces: Draft["pieces"] = {};
     for (const edge of [...givens, ...clues]) {
+        if ("vertex" in edge && edge.vertex !== undefined) {
+            towers[edge.vertex.join(",")] = edge.count;
+            continue;
+        }
         if ("size" in edge) {
             areas[edge.cell.join(",")] = edge.size;
             continue;
@@ -293,7 +354,15 @@ export function fromJSON(input: unknown): Draft {
         const x = cell[0]! - Number(direction === "Left"),
             y = cell[1]! - Number(direction === "Up");
         marks[id(x, y, direction === "Down" || direction === "Up")] =
-            "state" in edge ? edge.state : edge._tag;
+            "state" in edge
+                ? edge.state
+                : edge._tag === "Difference"
+                  ? edge.value
+                  : edge._tag === "Inequality"
+                    ? direction === "Left" || direction === "Up"
+                        ? "Less"
+                        : "Greater"
+                    : edge._tag;
     }
     const roses: Draft["roses"] = {};
     for (const { cell, kind } of rules.find((r) => "symbols" in r)?.symbols ?? [])
@@ -306,6 +375,7 @@ export function fromJSON(input: unknown): Draft {
     return {
         rows: board.mask ?? Array<string>(height).fill("#".repeat(width)),
         marks,
+        towers,
         areas,
         fences,
         pieces,
@@ -314,6 +384,8 @@ export function fromJSON(input: unknown): Draft {
         match: rules.some((rule) => rule._tag === "Match"),
         mismatch: rules.some((rule) => rule._tag === "Mismatch"),
         mixing: rules.some((rule) => rule._tag === "Mixing"),
+        loopPattern: rules.some((rule) => rule._tag === "LoopPattern"),
+        brickPattern: rules.some((rule) => rule._tag === "BrickPattern"),
         differentiation: rules.some((rule) => rule._tag === "Differentiation"),
         rectangle:
             rules.map((r) => r._tag).find((tag) => tag === "Rectangle" || tag === "NonRectangle") ??

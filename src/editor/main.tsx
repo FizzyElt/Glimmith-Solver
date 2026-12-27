@@ -30,8 +30,15 @@ import { createRoot } from "react-dom/client";
 import "@fontsource-variable/noto-sans-tc";
 
 import { kinds } from "../rules/rose-window.ts";
-import { Board, RoseIcon, SymbolIcon } from "./Board.tsx";
-import { canCycleTool } from "./model.ts";
+import {
+    Board,
+    RoseIcon,
+    SymbolIcon,
+    TowerIcon,
+    InequalityIcon,
+    DifferenceIcon,
+} from "./Board.tsx";
+import { canCycleTool, isComparison } from "./model.ts";
 import { FencePicker, FenceIcon, names } from "./Palisade.tsx";
 import { isRose, roseLabels } from "./roses.ts";
 import { samples } from "./samples.ts";
@@ -57,6 +64,21 @@ const dockItems = [
     ["Joined", "連接線", "J", <Link2 size={19} />, "連接必須屬於同一區的格子"],
     ["Twins", "雙生", "T", <SymbolIcon same />, "兩側區域必須形狀相同"],
     ["AntiTwins", "異生", "T", <SymbolIcon same={false} />, "兩側區域必須形狀不同"],
+    [
+        "difference",
+        "差值",
+        "D",
+        <DifferenceIcon value={1} />,
+        "數字表示兩側區域的面積差，0 表示等大",
+    ],
+    ["Greater", "不等號", "I", null, "尖端指向面積較小的區域，再按 I 反向"],
+    [
+        "watchtower",
+        "望塔",
+        "W",
+        <TowerIcon count={3} />,
+        "在交點放置望塔，點數代表接觸的不同區域數",
+    ],
     ["rose", "窗花", "R", null, "每區須含每種已放置的窗花各一個"],
     ["palisade", "圍欄", "P", <FenceIcon pattern="corner" />, "選擇圍欄形狀，再點擊或拖曳格子"],
     ["area", "面積", "A", <Hash size={19} />, "點擊或懸停格子後直接按數字鍵輸入面積"],
@@ -64,7 +86,7 @@ const dockItems = [
     ["erase", "橡皮擦", "E", <Eraser size={19} />, "點擊格心或邊界清除標記"],
 ] as const;
 
-const groupBreakAfter = new Set([2, 4, 8]);
+const groupBreakAfter = new Set([2, 7, 11]);
 
 function RosePicker() {
     const tool = useSelector(editorStore, (snap) => snap.context.tool);
@@ -86,45 +108,59 @@ function RosePicker() {
     );
 }
 
-function AreaPicker() {
-    const value = useSelector(editorStore, (snap) => snap.context.areaValue);
-    const max = useSelector(editorStore, (snap) => getMaxArea(snap.context.draft));
+function NumberPicker({ difference }: { difference: boolean }) {
+    const value = useSelector(editorStore, ({ context }) =>
+        difference ? context.differenceValue : context.areaValue,
+    );
+    const max = useSelector(editorStore, ({ context }) =>
+        difference ? 4096 : getMaxArea(context.draft),
+    );
+    const min = difference ? 0 : 1;
+    const label = difference ? "差值" : "面積數值";
+    function setNumber(text: string) {
+        const next = Number(text);
+        if (!text.trim() || !Number.isSafeInteger(next) || next < min || next > 4096) return;
+        if (difference) editorStore.trigger.setDifference({ value: next });
+        else editorStore.trigger.setAreaValue({ value: next });
+    }
+    function step(delta: 1 | -1) {
+        if (difference) editorStore.trigger.cycleVariant({ delta });
+        else editorStore.trigger.stepArea({ delta });
+    }
     const [text, edit] = useState<string | null>(null);
     return (
-        <div {...stylex.props(s.step, s.areaPicker)} role="group" aria-label="面積數值">
+        <div {...stylex.props(s.step, s.areaPicker)} role="group" aria-label={label}>
             <button
                 {...stylex.props(s.button, s.icon)}
-                disabled={value <= 1}
-                aria-label="減少面積數值"
-                onClick={() => editorStore.trigger.stepArea({ delta: -1 })}
+                disabled={value <= min}
+                aria-label={"減少" + label}
+                onClick={() => step(-1)}
             >
                 <Minus size={15} />
             </button>
             <input
                 {...stylex.props(s.number)}
                 inputMode="numeric"
-                aria-label="面積格數"
+                aria-label={difference ? "差值數字" : "面積格數"}
                 value={text ?? value}
                 onChange={(e) => {
                     const next = e.target.value;
                     edit(next);
-                    if (next && Number.isSafeInteger(+next) && +next >= 1 && +next <= 4096)
-                        editorStore.trigger.setAreaValue({ value: +next });
+                    setNumber(next);
                 }}
                 onKeyDown={(e) => {
                     if (e.key === "Enter") e.currentTarget.blur();
                 }}
                 onBlur={() => {
-                    if (text !== null && Number.isSafeInteger(+text) && +text >= 1 && +text <= 4096)
-                        editorStore.trigger.setAreaValue({ value: +text });
+                    if (text !== null) setNumber(text);
                     edit(null);
                 }}
             />
             <button
                 {...stylex.props(s.button, s.icon)}
                 disabled={value >= max}
-                aria-label="增加面積數值"
-                onClick={() => editorStore.trigger.stepArea({ delta: 1 })}
+                aria-label={"增加" + label}
+                onClick={() => step(1)}
             >
                 <Plus size={15} />
             </button>
@@ -146,6 +182,7 @@ function TopBar({
     const hasMarks = useSelector(editorStore, ({ context: { draft: d } }) =>
         Boolean(
             Object.keys(d.marks).length ||
+            Object.keys(d.towers).length ||
             Object.keys(d.roses).length ||
             Object.keys(d.pieces).length ||
             Object.keys(d.fences).length ||
@@ -370,8 +407,10 @@ function StatusPill() {
                               ? roseLabels[tool] + " · 每區須含各色窗花"
                               : tool === "area"
                                 ? `面積 ${areaValue} · 懸停或點擊後按數字鍵`
-                                : dockItems.find((t) => t[0] === tool)?.[4]}
-                        {tool === "area"
+                                : isComparison(tool)
+                                  ? "不等號 · 尖端指向面積較小的區域，按 I 反向"
+                                  : dockItems.find((t) => t[0] === tool)?.[4]}
+                        {tool === "area" || tool === "difference"
                             ? " · 滾輪 / [ ] 調整"
                             : canCycleTool(tool)
                               ? tool === "palisade"
@@ -386,6 +425,7 @@ function StatusPill() {
 }
 
 function ToolDock() {
+    const towerCount = useSelector(editorStore, (s) => s.context.towerCount);
     const tool = useSelector(editorStore, (snap) => snap.context.tool);
     const lastRose = useSelector(editorStore, (snap) => snap.context.lastRose);
     const pattern = useSelector(editorStore, (snap) => snap.context.pattern);
@@ -393,6 +433,49 @@ function ToolDock() {
     return (
         <div {...stylex.props(s.bottomOverlay)}>
             <StatusPill />
+            {isComparison(tool) && (
+                <div {...stylex.props(s.popover)}>
+                    <div {...stylex.props(s.fences)} role="group" aria-label="不等號方向">
+                        {(["Greater", "Less"] as const).map((mark) => {
+                            const label = mark === "Greater" ? "尖端向右或下" : "尖端向左或上";
+                            return (
+                                <button
+                                    key={mark}
+                                    {...stylex.props(s.button, s.fence, tool === mark && s.active)}
+                                    aria-label={label}
+                                    title={label}
+                                    aria-pressed={tool === mark}
+                                    onClick={() => editorStore.trigger.selectTool({ tool: mark })}
+                                >
+                                    <InequalityIcon mark={mark} size={26} />
+                                </button>
+                            );
+                        })}
+                    </div>
+                </div>
+            )}
+            {tool === "watchtower" && (
+                <div {...stylex.props(s.popover)}>
+                    <div {...stylex.props(s.fences)} role="group" aria-label="望塔點數">
+                        {[1, 2, 3, 4].map((count) => (
+                            <button
+                                key={count}
+                                {...stylex.props(
+                                    s.button,
+                                    s.fence,
+                                    towerCount === count && s.active,
+                                )}
+                                aria-pressed={towerCount === count}
+                                aria-label={`望塔 ${count} 點`}
+                                title={`${count} 個區域`}
+                                onClick={() => editorStore.trigger.setTowerCount({ count })}
+                            >
+                                <TowerIcon count={count} size={26} />
+                            </button>
+                        ))}
+                    </div>
+                </div>
+            )}
             {isRose(tool) && (
                 <div {...stylex.props(s.popover)}>
                     <RosePicker />
@@ -403,14 +486,19 @@ function ToolDock() {
                     <FencePicker />
                 </div>
             )}
-            {tool === "area" && (
+            {(tool === "area" || tool === "difference") && (
                 <div {...stylex.props(s.popover)}>
-                    <AreaPicker />
+                    <NumberPicker key={tool} difference={tool === "difference"} />
                 </div>
             )}
             <nav {...stylex.props(s.dock)} aria-label="工具">
                 {dockItems.map(([value, label, key, icon, help], i) => {
-                    const active = value === "rose" ? isRose(tool) : tool === value;
+                    const active =
+                        value === "rose"
+                            ? isRose(tool)
+                            : value === "Greater"
+                              ? isComparison(tool)
+                              : tool === value;
                     return (
                         <Fragment key={value}>
                             <button
@@ -424,7 +512,9 @@ function ToolDock() {
                                     })
                                 }
                             >
-                                {value === "rose" ? (
+                                {value === "Greater" ? (
+                                    <InequalityIcon mark={isComparison(tool) ? tool : "Greater"} />
+                                ) : value === "rose" ? (
                                     <RoseIcon kind={isRose(tool) ? tool : lastRose} size={21} />
                                 ) : value === "palisade" ? (
                                     <FenceIcon pattern={pattern} size={22} />
@@ -535,7 +625,7 @@ function App() {
             const dir = wheel.current.sum > 0 ? 1 : -1;
             wheel.current.sum = 0;
             editorStore.trigger.cycleVariant({
-                delta: ctx.tool === "area" ? (dir > 0 ? -1 : 1) : dir,
+                delta: ctx.tool === "area" || ctx.tool === "difference" ? (dir > 0 ? -1 : 1) : dir,
             });
         };
 
@@ -627,6 +717,33 @@ function App() {
                 editorStore.trigger.selectTool({
                     tool: ctx.tool === "Twins" ? "AntiTwins" : "Twins",
                 });
+                return;
+            }
+            if (lower === "d") {
+                e.preventDefault();
+                editorStore.trigger.selectTool({ tool: "difference" });
+                return;
+            }
+            if (ctx.tool === "difference" && /^[0-9]$/.test(e.key)) {
+                e.preventDefault();
+                editorStore.trigger.setDifference({ value: Number(e.key) });
+                return;
+            }
+            if (lower === "i") {
+                e.preventDefault();
+                editorStore.trigger.selectTool({
+                    tool: ctx.tool === "Greater" ? "Less" : "Greater",
+                });
+                return;
+            }
+            if (lower === "w") {
+                e.preventDefault();
+                editorStore.trigger.selectTool({ tool: "watchtower" });
+                return;
+            }
+            if (ctx.tool === "watchtower" && /^[1-4]$/.test(e.key)) {
+                e.preventDefault();
+                editorStore.trigger.setTowerCount({ count: Number(e.key) });
                 return;
             }
             if (lower === "r") {

@@ -1,0 +1,7 @@
+{
+    "version": 1,
+    "board": { "width": 6, "height": 5 },
+    "rules": [{ "_tag": "RegionSize", "size": 2 }, { "_tag": "BrickPattern" }],
+    "clues": [],
+    "givens": [{ "cell": [0, 0], "direction": "Right", "state": "Joined" }]
+}
