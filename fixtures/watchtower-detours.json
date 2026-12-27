@@ -1,0 +1,121 @@
+{
+    "version": 1,
+    "board": {
+        "width": 10,
+        "height": 8,
+        "mask": [
+            "...######.",
+            ".###...###",
+            "###.######",
+            "#####..###",
+            "###..#####",
+            "######.###",
+            "###...###.",
+            ".######..."
+        ]
+    },
+    "rules": [],
+    "clues": [
+        {
+            "_tag": "Watchtower",
+            "vertex": [1, 3],
+            "count": 2
+        },
+        {
+            "_tag": "Watchtower",
+            "vertex": [1, 4],
+            "count": 2
+        },
+        {
+            "_tag": "Watchtower",
+            "vertex": [1, 5],
+            "count": 1
+        },
+        {
+            "_tag": "Watchtower",
+            "vertex": [1, 2],
+            "count": 1
+        },
+        {
+            "_tag": "Watchtower",
+            "vertex": [0, 6],
+            "count": 2
+        },
+        {
+            "_tag": "Watchtower",
+            "vertex": [2, 6],
+            "count": 2
+        },
+        {
+            "_tag": "Watchtower",
+            "vertex": [3, 7],
+            "count": 2
+        },
+        {
+            "_tag": "Watchtower",
+            "vertex": [7, 5],
+            "count": 2
+        },
+        {
+            "_tag": "Watchtower",
+            "vertex": [9, 5],
+            "count": 2
+        },
+        {
+            "_tag": "Watchtower",
+            "vertex": [8, 5],
+            "count": 3
+        },
+        {
+            "_tag": "Watchtower",
+            "vertex": [9, 6],
+            "count": 1
+        },
+        {
+            "_tag": "Watchtower",
+            "vertex": [9, 4],
+            "count": 3
+        },
+        {
+            "_tag": "Watchtower",
+            "vertex": [9, 3],
+            "count": 3
+        },
+        {
+            "_tag": "Watchtower",
+            "vertex": [10, 2],
+            "count": 1
+        },
+        {
+            "_tag": "Watchtower",
+            "vertex": [8, 2],
+            "count": 3
+        },
+        {
+            "_tag": "Watchtower",
+            "vertex": [7, 1],
+            "count": 2
+        },
+        {
+            "_tag": "Watchtower",
+            "vertex": [3, 3],
+            "count": 2
+        },
+        {
+            "_tag": "Watchtower",
+            "vertex": [2, 3],
+            "count": 4
+        },
+        {
+            "_tag": "Watchtower",
+            "vertex": [3, 4],
+            "count": 3
+        },
+        {
+            "_tag": "Watchtower",
+            "vertex": [7, 4],
+            "count": 1
+        }
+    ],
+    "givens": []
+}

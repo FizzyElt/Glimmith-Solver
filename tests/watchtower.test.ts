@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import rectangles from "../fixtures/rectangle-watchtower.json" with { type: "json" };
+import detours from "../fixtures/watchtower-detours.json" with { type: "json" };
 import sample from "../fixtures/watchtower.json" with { type: "json" };
 import { expandSide, fromJSON, resize, toJSON } from "../src/editor/model.ts";
 import { propagate } from "../src/propagate.ts";
@@ -88,4 +89,37 @@ test("rectangle placements and watchtowers resolve the 8x8 inequalities without 
     const result = solve(puzzle);
     assert.equal(result.status, "unique");
     assert.equal(new Set(result.labels).size, 39);
+});
+
+test("a cut across the only diagonal detour forces a local join", () => {
+    const board = { ...base.board, mask: ["###", "#.#", "###"] };
+    const cut = { cell: [0, 0], direction: "Right", state: "Separated" };
+    const input = { ...base, board, clues: [tower(2)], givens: [cut] };
+    const open = decodePuzzle(input);
+    const edge = open.edges.findIndex(({ a, b }) => a === 0 && b === 3);
+    const state = open.initial.slice();
+    assert.ok(propagate(open, state));
+    assert.equal(state[edge], 0);
+    const blocked = decodePuzzle({ ...input, givens: [cut, { ...cut, cell: [1, 2] }] });
+    const forced = blocked.initial.slice();
+    assert.ok(propagate(blocked, forced));
+    assert.equal(forced[edge], Joined);
+});
+
+test("watchtower detours around holes agree with exhaustive partitions", () => {
+    const board = { ...base.board, mask: ["###", "#.#", "###"] };
+    const all = [...solutions(decodePuzzle({ ...base, board }))];
+    for (const count of [1, 2, 3]) {
+        const expected = all.filter((l) => new Set([l[0], l[1], l[3]]).size === count);
+        const actual = [...solutions(decodePuzzle({ ...base, board, clues: [tower(count)] }))];
+        assert.deepEqual(actual.map((l) => l.join()).sort(), expected.map((l) => l.join()).sort());
+    }
+});
+
+test("twenty watchtowers alone determine the masked board with long diagonal detours", () => {
+    const result = solve(decodePuzzle(detours));
+    assert.equal(result.status, "unique");
+    assert.equal(new Set(result.labels.filter(Boolean)).size, 12);
+    assert.equal(result.labels[22], result.labels[33]);
+    assert.notEqual(result.labels[22], result.labels[32]);
 });

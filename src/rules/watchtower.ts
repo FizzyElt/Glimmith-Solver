@@ -1,5 +1,7 @@
 import { Schema } from "effect";
 
+import type { SolverContext } from "../engine/context.ts";
+
 import { type Board, Separated } from "../engine/model.ts";
 import { definePlugin, edgeFields } from "../engine/plugin.ts";
 
@@ -35,6 +37,36 @@ function partitions(size: number, count: number) {
     }
     visit([], 0);
     return results;
+}
+
+// A group consisting only of two diagonal cells must connect away from the
+// vertex. Exclude other groups and fragments cut off from either endpoint.
+function canConnect(ctx: SolverContext, cells: number[], a: number, b: number) {
+    const { roots } = ctx.regions;
+    const x = roots[a]!,
+        y = roots[b]!;
+    const blocked = new Set(cells.filter((c) => c !== a && c !== b).map((c) => roots[c]!));
+    const neighbors = ctx.board.active.map((): number[] => []);
+    for (const [i, e] of ctx.board.edges.entries()) {
+        const u = roots[e.a]!,
+            v = roots[e.b]!;
+        if (u === v) continue;
+        if (ctx.edge(i) === Separated) {
+            if (x === u || y === u) blocked.add(v);
+            if (x === v || y === v) blocked.add(u);
+        } else {
+            neighbors[u]!.push(v);
+            neighbors[v]!.push(u);
+        }
+    }
+    if (blocked.has(x) || blocked.has(y)) return false;
+    const seen = new Set([x]);
+    for (const u of seen)
+        for (const v of neighbors[u]!) {
+            if (v === y) return true;
+            if (!blocked.has(v)) seen.add(v);
+        }
+    return false;
 }
 
 export const watchtower = definePlugin(
@@ -95,9 +127,11 @@ export const watchtower = definePlugin(
                         (!available || groups.every((mask) => available.has(mask))) &&
                         pairs.every(({ a, b, i, j, edge }) => {
                             if (roots[a] === roots[b]) return labels[i] === labels[j];
-                            return (
-                                edge < 0 || ctx.edge(edge) !== Separated || labels[i] !== labels[j]
-                            );
+                            if (labels[i] !== labels[j]) return true;
+                            if (edge >= 0) return ctx.edge(edge) !== Separated;
+                            if (available || groups[labels[i]!] !== ((1 << i) | (1 << j)))
+                                return true;
+                            return canConnect(ctx, cells, a, b);
                         }),
                 );
                 if (!possible.length) return false;
