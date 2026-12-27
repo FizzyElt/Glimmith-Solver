@@ -1,5 +1,6 @@
 import type { SolverContext } from "../engine/context.ts";
 
+import { cellNeighbors } from "../engine/geometry.ts";
 import { Separated } from "../engine/model.ts";
 
 type Pair = { large: number; small: number };
@@ -52,12 +53,7 @@ function connectSmall(
     large: number[],
     minLarge: number,
 ) {
-    const neighbors = ctx.board.active.map((): number[] => []);
-    for (const [i, { a, b }] of ctx.board.edges.entries()) {
-        if (ctx.edge(i) === Separated) continue;
-        neighbors[a]!.push(b);
-        neighbors[b]!.push(a);
-    }
+    const neighbors = cellNeighbors(ctx.board, (i) => ctx.edge(i) !== Separated);
     const path = new Set<number>();
     const excluded = new Set(large);
     let common: Set<number> | undefined;

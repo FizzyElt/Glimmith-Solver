@@ -149,3 +149,20 @@ test("probes prefer a decision that fixes more edges on both sides", () => {
     const children = probeEdges({ ...p, constraints: [rule] }, p.initial);
     assert.deepEqual(children, [Uint8Array.of(0, 1, 1), Uint8Array.of(0, 2, 2)]);
 });
+
+test("joins merge known regions and cuts split possible regions independently", () => {
+    const p = line(3);
+    const ctx = new SolverContext(p, p.initial.slice());
+    const possible = ctx.possibleRegions();
+    assert.deepEqual([...ctx.regions.sizes], [1, 1, 1]);
+    assert.deepEqual([...possible.sizes], [3, 0, 0]);
+
+    assert.ok(ctx.join(0));
+    const joined = ctx.regions;
+    assert.deepEqual([...joined.sizes], [2, 0, 1]);
+    assert.equal(ctx.possibleRegions(), possible);
+
+    assert.ok(ctx.separate(1));
+    assert.equal(ctx.regions, joined);
+    assert.deepEqual([...ctx.possibleRegions().sizes], [2, 0, 1]);
+});

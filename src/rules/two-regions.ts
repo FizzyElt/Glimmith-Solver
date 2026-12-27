@@ -1,6 +1,7 @@
 import type { SolverContext } from "../engine/context.ts";
 import type { Compiler } from "../engine/plugin.ts";
 
+import { cellNeighbors } from "../engine/geometry.ts";
 import { type Board, Separated, Unknown } from "../engine/model.ts";
 import { areaAt } from "./area.ts";
 import { fenceRelations } from "./palisade.ts";
@@ -127,13 +128,11 @@ function geometry(board: Board) {
     const cached = cache.get(board);
     if (cached) return cached;
     const { width: w, height: h, edges, active } = board;
-    const neighbors = active.map((): number[] => []),
+    const neighbors = cellNeighbors(board),
         rim: number[] = [];
     const squares = active.map((): number[] => []);
     const full = active.every(Boolean) && w > 1 && h > 1;
     for (const [i, { a, b }] of edges.entries()) {
-        neighbors[a]!.push(b);
-        neighbors[b]!.push(a);
         if (w > 1 && b - a === 1) {
             if (a >= w) squares[a - w]!.push(i);
             if (a < w * (h - 1)) squares[a]!.push(i);

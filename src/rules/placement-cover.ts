@@ -1,7 +1,7 @@
 import type { Placement } from "../shapes.ts";
 
-import { Joined, Separated, Unknown, type Board, type Constraint } from "../engine/model.ts";
-import { placementBranch } from "./placement-branch.ts";
+import { Unknown, type Board, type Constraint } from "../engine/model.ts";
+import { compatibleEdges, placementBranch } from "./placement-branch.ts";
 
 export function placementsByCell(board: Board, placements: readonly Placement[]) {
     const byCell = board.active.map((): Placement[] => []);
@@ -31,11 +31,7 @@ export function placementCover(
         propagate(ctx) {
             const covers = new Uint32Array(p.active.length);
             const together = new Uint32Array(p.edges.length);
-            ctx.retain(
-                ({ inside, boundary }) =>
-                    !inside.some((i) => ctx.edge(i) === Separated) &&
-                    !boundary.some((i) => ctx.edge(i) === Joined),
-            );
+            ctx.retain((p) => compatibleEdges(ctx, p));
             for (const { cells, inside } of ctx.candidates!) {
                 for (const c of cells) covers[c] = covers[c]! + 1;
                 for (const i of inside) together[i] = together[i]! + 1;

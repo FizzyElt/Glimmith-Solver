@@ -2,6 +2,7 @@ import type { BranchContext } from "../engine/branches.ts";
 import type { SolverContext } from "../engine/context.ts";
 import type { Board } from "../engine/model.ts";
 
+import { incidentEdges, regionEdges } from "../engine/geometry.ts";
 import { shapeKey, type Placement } from "../shapes.ts";
 import { supportCheck } from "./adjacent-placements.ts";
 import { compatiblePlacement, forceCommonEdges, placementBranch } from "./placement-branch.ts";
@@ -24,11 +25,7 @@ export function localOptions(board: Board) {
 function createOptions(board: Board) {
     const numbers = new Map<number, number>();
     const pieces = new Map<number, readonly Placement[]>();
-    const incident = board.active.map(() => [] as number[]);
-    for (const [i, { a, b }] of board.edges.entries()) {
-        incident[a]!.push(i);
-        incident[b]!.push(i);
-    }
+    const incident = incidentEdges(board);
     // Charge for cells visited in unique partial regions, including failed searches.
     // Never use a partial enumeration as an exhaustive domain.
     let remaining = 250_000;
@@ -47,20 +44,9 @@ function createOptions(board: Board) {
             budget -= cells.length;
             remaining -= cells.length;
             if (budget < 0) return;
-            const boundary = new Set<number>(),
-                inside: number[] = [];
-            for (const cell of cells)
-                for (const i of incident[cell]!) {
-                    if (boundary.delete(i)) inside.push(i);
-                    else boundary.add(i);
-                }
+            const { inside, boundary } = regionEdges(incident, cells);
             if (cells.length === size) {
-                const p = {
-                    cells,
-                    inside,
-                    boundary: [...boundary],
-                };
-                options.push(p);
+                options.push({ cells, inside, boundary: [...boundary] });
                 return;
             }
             for (const i of boundary) {

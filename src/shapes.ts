@@ -1,5 +1,7 @@
 import type { Board, Edge } from "./engine/model.ts";
 
+import { incidentEdges, regionEdges } from "./engine/geometry.ts";
+
 type Point = readonly [number, number];
 
 export function readMask(rows: readonly string[], width: number, height: number) {
@@ -71,6 +73,24 @@ export interface Placement {
     readonly boundary: readonly number[];
 }
 
+// For complete regions, scan once in board order. Congruent copies can reuse a key.
+export function makePlacement(
+    board: Board,
+    cells: readonly number[],
+    key = shapeKey(cells, board.width),
+): Placement {
+    const members = new Set(cells);
+    const inside: number[] = [],
+        boundary: number[] = [];
+    for (const [i, { a, b }] of board.edges.entries()) {
+        const hasA = members.has(a),
+            hasB = members.has(b);
+        if (hasA !== hasB) boundary.push(i);
+        else if (hasA) inside.push(i);
+    }
+    return { cells, inside, boundary, key };
+}
+
 export function compilePool(
     shapes: readonly (readonly string[])[],
     width: number,
@@ -112,18 +132,15 @@ export function boundedPlacements(board: Board, min: number, max: number) {
     return placeShapes(shapes, board).placements;
 }
 
-function placeShapes(shapes: Point[][], { width, height, active, edges }: Board, anchor?: number) {
+function placeShapes(shapes: Point[][], board: Board, anchor?: number) {
+    const { width, height, active } = board;
     const variants = new Map<string, { shape: Point[]; key: string }>();
     for (const points of shapes) {
         const rotations = orientations(points);
         const key = canonical(rotations);
         for (const [orientation, shape] of rotations) variants.set(orientation, { shape, key });
     }
-    const incident = active.map((): number[] => []);
-    for (const [i, { a, b }] of edges.entries()) {
-        incident[a]!.push(i);
-        incident[b]!.push(i);
-    }
+    const incident = incidentEdges(board);
     const placements: Placement[] = [];
     for (const { shape, key } of variants.values()) {
         const maxX = Math.max(...shape.map(([x]) => x));
@@ -141,17 +158,7 @@ function placeShapes(shapes: Point[][], { width, height, active, edges }: Board,
                 const cells = shape.map(([dx, dy]) => (y + dy) * width + x + dx);
                 if (anchor !== undefined && !cells.includes(anchor)) continue;
                 if (cells.some((c) => !active[c])) continue;
-                // Interior edges occur twice, boundary edges only once.
-                const boundary = new Set<number>();
-                const inside: number[] = [];
-                for (const c of cells) {
-                    for (const e of incident[c]!) {
-                        if (boundary.has(e)) {
-                            boundary.delete(e);
-                            inside.push(e);
-                        } else boundary.add(e);
-                    }
-                }
+                const { inside, boundary } = regionEdges(incident, cells);
                 placements.push({ key, cells, inside, boundary: [...boundary] });
             }
         }

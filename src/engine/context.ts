@@ -30,6 +30,7 @@ export class SolverContext {
     readonly #state: Uint8Array;
     #candidates: readonly Placement[] | undefined;
     #regions: ReturnType<typeof components> | undefined;
+    #possibleRegions: ReturnType<typeof components> | undefined;
     #revision = 0;
     get revision() {
         return this.#revision;
@@ -45,7 +46,7 @@ export class SolverContext {
         return (this.#regions ??= components(this.board, this.#state, false));
     }
     possibleRegions() {
-        return components(this.board, this.#state, true);
+        return (this.#possibleRegions ??= components(this.board, this.#state, true));
     }
     edge(i: number) {
         return this.#state[i]!;
@@ -59,7 +60,9 @@ export class SolverContext {
     private assign(i: number, value: typeof Joined | typeof Separated) {
         if (this.edge(i) !== Unknown) return this.edge(i) === value;
         this.#state[i] = value;
+        // Unknown edges already connect possible regions. Only a cut can split them.
         if (value === Joined) this.#regions = undefined;
+        else this.#possibleRegions = undefined;
         this.#revision++;
         return true;
     }

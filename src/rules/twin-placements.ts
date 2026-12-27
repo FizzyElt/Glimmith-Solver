@@ -1,17 +1,16 @@
 import type { SolverContext } from "../engine/context.ts";
 
+import { cellNeighbors } from "../engine/geometry.ts";
 import { Joined, Unknown, type Board } from "../engine/model.ts";
-import { shapeKey, transformCell, type Placement } from "../shapes.ts";
+import { makePlacement, transformCell, type Placement } from "../shapes.ts";
 import { fenceOptions } from "./palisade.ts";
 
 export function twinPlacements(board: Board, ctx: SolverContext, anchor: number) {
-    const { active, width, edges } = board;
+    const { active, edges } = board;
     const cells = active.flatMap((on, i) => (on ? [i] : []));
-    const neighbors = active.map((): number[] => []);
+    const neighbors = cellNeighbors(board);
     const fixed = active.map((): number[] => []);
     for (const [i, { a, b }] of edges.entries()) {
-        neighbors[a]!.push(b);
-        neighbors[b]!.push(a);
         if (ctx.edge(i) === Unknown) continue;
         const sign = ctx.edge(i) === Joined ? 1 : -1;
         fixed[a]!.push(sign * (b + 1));
@@ -82,13 +81,7 @@ export function twinPlacements(board: Board, ctx: SolverContext, anchor: number)
             const id = region.join();
             if (pool.has(id)) continue;
             if (pool.size >= 256) return false;
-            const inside: number[] = [],
-                boundary: number[] = [];
-            for (const [i, { a, b }] of edges.entries()) {
-                if (grid[a] !== grid[b]) boundary.push(i);
-                else if (grid[a] === side) inside.push(i);
-            }
-            pool.set(id, { cells: region, inside, boundary, key: shapeKey(region, width) });
+            pool.set(id, makePlacement(board, region));
         }
         return true;
     }

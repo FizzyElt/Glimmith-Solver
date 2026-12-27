@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
 import { decodePuzzle, Joined } from "../src/puzzle.ts";
-import { boundedPlacements } from "../src/shapes.ts";
+import { boundedPlacements, makePlacement } from "../src/shapes.ts";
 import { solutions, solve } from "../src/solver.ts";
 import { validate } from "../src/validate.ts";
 
@@ -101,4 +101,24 @@ test("bounded placements cover every free polyomino through area six without dup
     );
     assert.deepEqual(counts, [0, 1, 2, 5, 12, 35]);
     assert.equal(new Set(placements.map((p) => p.cells.join())).size, placements.length);
+});
+
+test("complete regions agree with translated shapes around a hole", () => {
+    const board = decodePuzzle(puzzle(["###", "#.#", "###"], [["##", "#."]]));
+    const placements = board.constraints.find((c) => c.placements)!.placements!;
+    assert.equal(placements.length, 4);
+    for (const p of placements) {
+        const region = makePlacement(board, p.cells);
+        assert.equal(region.key, p.key);
+        assert.deepEqual(
+            region.inside,
+            [...p.inside].sort((a, b) => a - b),
+        );
+        assert.deepEqual(
+            region.boundary,
+            [...p.boundary].sort((a, b) => a - b),
+        );
+        assert.equal(region.inside.length, 2);
+        assert.equal(region.boundary.length, 2);
+    }
 });

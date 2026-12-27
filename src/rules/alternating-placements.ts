@@ -1,7 +1,8 @@
 import type { SolverContext } from "../engine/context.ts";
 
+import { cellNeighbors } from "../engine/geometry.ts";
 import { type Board, Joined, Unknown } from "../engine/model.ts";
-import { type Placement, shapeKey } from "../shapes.ts";
+import { type Placement, makePlacement } from "../shapes.ts";
 import { numberedSize } from "./area-options.ts";
 
 // With two allowed areas and Differentiation, adjacent cells belong to the
@@ -9,13 +10,9 @@ import { numberedSize } from "./area-options.ts";
 export function alternatingPlacements(board: Board, ctx: SolverContext, min: number, max: number) {
     const { active, edges, width } = board;
     if (min > active.length) return [];
-    const neighbors = active.map((): number[] => []);
+    const neighbors = cellNeighbors(board);
     const fixed: number[] = [];
-    for (const [i, { a, b }] of edges.entries()) {
-        neighbors[a]!.push(b);
-        neighbors[b]!.push(a);
-        if (ctx.edge(i) !== Unknown) fixed.push(i);
-    }
+    for (const i of edges.keys()) if (ctx.edge(i) !== Unknown) fixed.push(i);
     const initial = new Uint16Array(active.length);
     for (const [i, on] of active.entries()) {
         if (!on) continue;
@@ -44,14 +41,7 @@ export function alternatingPlacements(board: Board, ctx: SolverContext, min: num
             const id = cells.sort((a, b) => a - b).join(",");
             if (pool.has(id)) continue;
             if (pool.size >= 1024) return false;
-            const inside: number[] = [],
-                boundary: number[] = [];
-            const set = new Set(cells);
-            for (const [i, { a, b }] of edges.entries()) {
-                if (set.has(a) !== set.has(b)) boundary.push(i);
-                else if (set.has(a)) inside.push(i);
-            }
-            pool.set(id, { cells, inside, boundary, key: shapeKey(cells, width) });
+            pool.set(id, makePlacement(board, cells));
         }
         return true;
     }

@@ -13,12 +13,15 @@ export function placementBranch(p: Placement): Branch {
     };
 }
 
-export function compatiblePlacement(ctx: BranchContext, p: Placement) {
+export function compatibleEdges(ctx: BranchContext, p: Placement) {
     return (
         p.inside.every((i) => ctx.edge(i) !== Separated) &&
-        p.boundary.every((i) => ctx.edge(i) !== Joined) &&
-        ctx.allows(p)
+        p.boundary.every((i) => ctx.edge(i) !== Joined)
     );
+}
+
+export function compatiblePlacement(ctx: BranchContext, p: Placement) {
+    return compatibleEdges(ctx, p) && ctx.allows(p);
 }
 
 // All candidates cover the same anchor. Only their shared edges are certain.

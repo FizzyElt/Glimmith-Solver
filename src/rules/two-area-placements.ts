@@ -1,6 +1,7 @@
 import type { Board } from "../engine/model.ts";
 
-import { type Placement, shapeKey } from "../shapes.ts";
+import { cellNeighbors } from "../engine/geometry.ts";
+import { type Placement, makePlacement } from "../shapes.ts";
 
 // Two distinct numbered areas consuming the entire grid give each cell a binary
 // choice. Enumerate connected colorings, leaving other rules to the normal solver.
@@ -9,18 +10,14 @@ export function twoAreaPlacements(
     numbers: ReadonlyMap<number, number>,
     towers: readonly number[][],
 ) {
-    const { width, height, active, edges } = board;
+    const { width, height, active } = board;
     const n = active.length;
     const targets = [...new Set(numbers.values())];
     if (targets.length !== 2 || targets[0]! + targets[1]! !== n) return;
     if (width < 2 || height < 2 || !active.every(Boolean) || n > 256 || !towers.length) return;
     const initial = new Uint8Array(n);
     for (const [i, size] of numbers) initial[i] = targets.indexOf(size) + 1;
-    const neighbors = active.map((): number[] => []);
-    for (const { a, b } of edges) {
-        neighbors[a]!.push(b);
-        neighbors[b]!.push(a);
-    }
+    const neighbors = cellNeighbors(board);
     const rim: number[] = [];
     for (let i = 0; i < n; i++) if (i < width || i % width === width - 1) rim.push(i);
     for (let i = n - 2; i >= width; i--) if (i >= n - width || i % width === 0) rim.push(i);
@@ -115,13 +112,7 @@ export function twoAreaPlacements(
         if (placements.length >= 256) return false;
         for (const side of [1, 2]) {
             const cells = Array.from(grid.keys()).filter((i) => grid[i] === side);
-            const inside: number[] = [],
-                boundary: number[] = [];
-            for (const [i, { a, b }] of edges.entries()) {
-                if (grid[a] !== grid[b]) boundary.push(i);
-                else if (grid[a] === side) inside.push(i);
-            }
-            placements.push({ cells, inside, boundary, key: shapeKey(cells, width) });
+            placements.push(makePlacement(board, cells));
         }
         return true;
     }

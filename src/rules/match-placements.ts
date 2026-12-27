@@ -1,7 +1,7 @@
 import type { SolverContext } from "../engine/context.ts";
 
 import { Separated } from "../engine/model.ts";
-import { shapeKey, transformCell, type Placement } from "../shapes.ts";
+import { makePlacement, shapeKey, transformCell, type Placement } from "../shapes.ts";
 import { compatiblePlacement } from "./placement-branch.ts";
 
 // A partial region and each of its copies must be disjoint. Keep both directions
@@ -96,14 +96,7 @@ export function inferMatchPlacements(ctx: SolverContext) {
             const id = region.sort((a, b) => a - b).join(",");
             if (placements.has(id)) return;
             budget -= edges.length;
-            const inside: number[] = [],
-                boundary: number[] = [];
-            const set = new Set(region);
-            for (const [i, { a, b }] of edges.entries()) {
-                if (set.has(a) && set.has(b)) inside.push(i);
-                else if (set.has(a) || set.has(b)) boundary.push(i);
-            }
-            const p = { key, cells: region, inside, boundary };
+            const p = makePlacement(ctx.board, region, key);
             if (!compatiblePlacement(ctx, p)) return;
             placements.set(id, p);
             for (const i of region) covered.add(i);
