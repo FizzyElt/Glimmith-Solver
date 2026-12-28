@@ -40,7 +40,14 @@ import {
     DifferenceIcon,
 } from "./Board.tsx";
 import { CompassIcon, CompassPicker } from "./Compass.tsx";
+import {
+    IdImport,
+    importPuzzleEntry,
+    usePuzzleCatalog,
+    type PuzzleCatalogState,
+} from "./IdImport.tsx";
 import { canCycleTool, isComparison } from "./model.ts";
+import { findExactPublicIdMatches, normalizeQuery } from "../puzzle-catalog.ts";
 import { FencePicker, FenceIcon, names } from "./Palisade.tsx";
 import { isRose, roseLabels } from "./roses.ts";
 import { samples } from "./samples.ts";
@@ -180,9 +187,15 @@ function NumberPicker({ difference }: { difference: boolean }) {
 function TopBar({
     samplesOpen,
     setSamplesOpen,
+    idImportOpen,
+    setIdImportOpen,
+    catalog,
 }: {
     samplesOpen: boolean;
     setSamplesOpen: (open: boolean) => void;
+    idImportOpen: boolean;
+    setIdImportOpen: (open: boolean) => void;
+    catalog: PuzzleCatalogState;
 }) {
     const file = useRef<HTMLInputElement>(null);
     const menuRef = useRef<HTMLDivElement>(null);
@@ -219,7 +232,7 @@ function TopBar({
 
     return (
         <header {...stylex.props(s.topBar)}>
-            <div {...stylex.props(s.island, samplesOpen && s.menuOpen)}>
+            <div {...stylex.props(s.island, (samplesOpen || idImportOpen) && s.menuOpen)}>
                 <div {...stylex.props(s.brandGroup)}>
                     <svg width="24" height="27" viewBox="0 0 34 38" aria-hidden>
                         <path fill="#b9a2ff" d="M17 0 32 9 17 17 2 9Z" />
@@ -236,6 +249,7 @@ function TopBar({
                     title="新盤面"
                     onClick={() => {
                         setSamplesOpen(false);
+                        setIdImportOpen(false);
                         editorStore.trigger.newBoard();
                     }}
                 >
@@ -249,7 +263,10 @@ function TopBar({
                         aria-expanded={samplesOpen}
                         aria-haspopup="menu"
                         title="載入內建範例"
-                        onClick={() => setSamplesOpen(!samplesOpen)}
+                        onClick={() => {
+                            if (!samplesOpen) setIdImportOpen(false);
+                            setSamplesOpen(!samplesOpen);
+                        }}
                     >
                         <Grid2X2 size={16} />
                         <span {...stylex.props(s.desktop)}>載入範例</span>
@@ -277,6 +294,14 @@ function TopBar({
                         </div>
                     )}
                 </div>
+                {import.meta.env.DEV && (
+                    <IdImport
+                        open={idImportOpen}
+                        setOpen={setIdImportOpen}
+                        onOpen={() => setSamplesOpen(false)}
+                        catalog={catalog}
+                    />
+                )}
                 <div {...stylex.props(s.vDivider)} />
                 <input
                     type="file"
@@ -585,6 +610,10 @@ function App() {
     const dragDepth = useRef(0);
     const [dropping, setDropping] = useState(false);
     const [samplesOpen, setSamplesOpen] = useState(false);
+    const [idImportOpen, setIdImportOpen] = useState(false);
+    const catalog = usePuzzleCatalog();
+    const catalogRef = useRef(catalog);
+    catalogRef.current = catalog;
 
     useEffect(() => {
         const onWheel = (e: WheelEvent) => {
@@ -661,6 +690,10 @@ function App() {
                 } else if (lower === "y") {
                     e.preventDefault();
                     editorStore.trigger.redo();
+                } else if (lower === "k" && catalogRef.current.available) {
+                    e.preventDefault();
+                    setSamplesOpen(false);
+                    setIdImportOpen((open) => !open);
                 } else if (e.key === "Enter") {
                     e.preventDefault();
                     runSolver();
@@ -692,6 +725,7 @@ function App() {
                     editorStore.trigger.setSettingsOpen({ open: false });
                 } else {
                     setSamplesOpen(false);
+                    setIdImportOpen(false);
                 }
                 return;
             }
@@ -831,9 +865,26 @@ function App() {
             )
                 return;
             const text = e.clipboardData?.getData("text")?.trim();
-            if (!text || !text.startsWith("{")) return;
-            e.preventDefault();
-            importDraftText(text, "剪貼簿");
+            if (!text) return;
+            if (text.startsWith("{")) {
+                e.preventDefault();
+                importDraftText(text, "剪貼簿");
+                return;
+            }
+            if (import.meta.env.DEV && catalogRef.current.available) {
+                const norm = normalizeQuery(text);
+                if (/^\d{5}$/.test(norm)) {
+                    const exact = findExactPublicIdMatches(catalogRef.current.entries, norm);
+                    if (exact.length === 1) {
+                        e.preventDefault();
+                        void importPuzzleEntry(exact[0]!);
+                    } else if (exact.length > 1) {
+                        e.preventDefault();
+                        setSamplesOpen(false);
+                        setIdImportOpen(true);
+                    }
+                }
+            }
         };
 
         const el = canvas.current;
@@ -875,7 +926,13 @@ function App() {
                 if (f) importDraftText(await f.text(), f.name);
             }}
         >
-            <TopBar samplesOpen={samplesOpen} setSamplesOpen={setSamplesOpen} />
+            <TopBar
+                samplesOpen={samplesOpen}
+                setSamplesOpen={setSamplesOpen}
+                idImportOpen={idImportOpen}
+                setIdImportOpen={setIdImportOpen}
+                catalog={catalog}
+            />
             <main ref={canvas} {...stylex.props(s.canvas)}>
                 <div {...stylex.props(s.stage)}>
                     <Board />
