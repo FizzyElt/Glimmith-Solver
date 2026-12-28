@@ -105,3 +105,60 @@ test("joint compass deductions preserve all small partitions, with and without S
         );
     }
 });
+
+test("1258 resolves competing compass paths through unmarked cells", () => {
+    const p = decodePuzzle({
+        ...base,
+        board: { width: 13, height: 13 },
+        rules: [{ _tag: "Solitary" }],
+        clues: [
+            clue({ Down: 1 }, [1, 1]),
+            clue({ Up: 4 }, [3, 1]),
+            clue({ Up: 3, Down: 3 }, [5, 1]),
+            clue({}, [7, 1]),
+            clue({ Up: 2 }, [9, 1]),
+            clue({ Up: 0, Left: 1 }, [11, 1]),
+            clue({}, [1, 3]),
+            clue({}, [2, 3]),
+            clue({ Down: 2, Right: 2 }, [3, 3]),
+            clue({ Up: 1 }, [5, 3]),
+            clue({}, [6, 3]),
+            clue({ Right: 0 }, [7, 3]),
+            clue({ Left: 0, Right: 1 }, [9, 3]),
+            clue({ Up: 0, Down: 1 }, [11, 3]),
+            clue({}, [3, 4]),
+            clue({}, [7, 4]),
+            clue({ Up: 1, Right: 1 }, [1, 5]),
+            clue({ Down: 3, Right: 2 }, [3, 5]),
+            clue({ Up: 5, Right: 4 }, [5, 5]),
+            clue({}, [6, 5]),
+            clue({}, [7, 5]),
+            clue({ Down: 1 }, [9, 5]),
+            clue({ Right: 4 }, [11, 5]),
+            clue({}, [1, 7]),
+            clue({}, [3, 7]),
+            clue({}, [5, 7]),
+            clue({ Down: 2 }, [9, 7]),
+            clue({ Down: 2 }, [11, 7]),
+            clue({}, [1, 8]),
+            clue({}, [9, 8]),
+            clue({ Right: 0 }, [1, 9]),
+            clue({ Left: 0, Right: 1 }, [3, 9]),
+            clue({ Right: 0 }, [5, 9]),
+            clue({ Left: 0 }, [7, 9]),
+            clue({ Up: 2 }, [9, 9]),
+            clue({ Up: 2, Right: 0 }, [11, 9]),
+            clue({ Right: 0 }, [3, 10]),
+            clue({ Left: 0 }, [7, 10]),
+            clue({ Left: 0 }, [1, 11]),
+            clue({ Up: 0, Left: 1 }, [3, 11]),
+            clue({ Up: 1 }, [5, 11]),
+            clue({ Left: 1 }, [7, 11]),
+            clue({ Right: 2 }, [9, 11]),
+            clue({ Down: 0, Left: 1 }, [11, 11]),
+        ],
+    });
+    const result = solve(p);
+    assert.equal(result.status, "unique");
+    assert.equal(Math.max(...result.labels), 44);
+});

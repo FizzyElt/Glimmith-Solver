@@ -52,10 +52,8 @@ function maximumArea(board: Board, cell: number, c: CompassCounts) {
     const { rows, cols, prefixRow, prefixCol, total } = boardAxisCounts(board);
     const x = cell % board.width,
         y = Math.floor(cell / board.width);
-    const maxV =
-        (c.Up ?? prefixRow[y]!) + rows[y]! + (c.Down ?? total - prefixRow[y + 1]!);
-    const maxH =
-        (c.Left ?? prefixCol[x]!) + cols[x]! + (c.Right ?? total - prefixCol[x + 1]!);
+    const maxV = (c.Up ?? prefixRow[y]!) + rows[y]! + (c.Down ?? total - prefixRow[y + 1]!);
+    const maxH = (c.Left ?? prefixCol[x]!) + cols[x]! + (c.Right ?? total - prefixCol[x + 1]!);
     return Math.min(maxV, maxH);
 }
 
@@ -64,7 +62,11 @@ interface CompassEntry {
     readonly x: number;
     readonly y: number;
     readonly counts: CompassCounts;
-    readonly limits: readonly { key: keyof CompassCounts; target: number; includes: (i: number) => boolean }[];
+    readonly limits: readonly {
+        key: keyof CompassCounts;
+        target: number;
+        includes: (i: number) => boolean;
+    }[];
     excluded?: number[];
     fails: number;
 }
@@ -243,7 +245,12 @@ export const compass = definePlugin(
                     }
                 }
 
-                const countInDir = (r: number, key: keyof CompassCounts, cx: number, cy: number) => {
+                const countInDir = (
+                    r: number,
+                    key: keyof CompassCounts,
+                    cx: number,
+                    cy: number,
+                ) => {
                     if (key === "Up") {
                         if (minY[r]! >= cy) return 0;
                         if (maxY[r]! < cy) return sizes[r]!;
@@ -277,88 +284,144 @@ export const compass = definePlugin(
                 const forbiddenMark = new Int32Array(N);
                 let stamp = 0;
 
-                for (const entry of entries) {
-                    if (!entry.limits.length) continue;
-                    const root = roots[entry.cell]!;
-                    stamp++;
-                    entry.excluded ??= computeExcluded(entry);
-                    for (const i of entry.excluded) forbiddenMark[roots[i]!] = stamp;
-                    if (forbiddenMark[root] === stamp) {
-                        entry.fails++;
-                        return false;
-                    }
-                    const seps = sepByRoot.get(root);
-                    if (seps) for (const r of seps) forbiddenMark[r] = stamp;
-
-                    const unmet: typeof entry.limits[number][] = [];
-                    for (const lim of entry.limits) {
-                        const own = countInDir(root, lim.key, entry.x, entry.y);
-                        const remaining = lim.target - own;
-                        if (remaining < 0) {
+                const owner = new Int32Array(N).fill(-1);
+                if (ctx.facts.OneSymbolPerRegion)
+                    for (const e of entries) owner[roots[e.cell]!] = e.cell;
+                // A new claim can block a path for an earlier compass.
+                let changed;
+                do {
+                    changed = false;
+                    for (const entry of entries) {
+                        if (!entry.limits.length) continue;
+                        const root = roots[entry.cell]!;
+                        stamp++;
+                        entry.excluded ??= computeExcluded(entry);
+                        for (const i of entry.excluded) forbiddenMark[roots[i]!] = stamp;
+                        if (forbiddenMark[root] === stamp) {
                             entry.fails++;
                             return false;
                         }
-                        if (remaining > 0) unmet.push(lim);
-                        for (const r of activeRoots) {
-                            if (r === root || forbiddenMark[r] === stamp) continue;
-                            if (countInDir(r, lim.key, entry.x, entry.y) > remaining)
-                                forbiddenMark[r] = stamp;
-                        }
-                    }
+                        const seps = sepByRoot.get(root);
+                        if (seps) for (const r of seps) forbiddenMark[r] = stamp;
 
-                    const exits = exitsByRoot.get(root);
-                    if (exits) {
-                        for (const [r, i] of exits) {
-                            if (forbiddenMark[r] !== stamp) continue;
-                            if (!ctx.separate(i)) {
+                        const unmet: (typeof entry.limits)[number][] = [];
+                        for (const lim of entry.limits) {
+                            const own = countInDir(root, lim.key, entry.x, entry.y);
+                            const remaining = lim.target - own;
+                            if (remaining < 0) {
                                 entry.fails++;
                                 return false;
                             }
-                        }
-                    }
-                    if (!unmet.length) continue;
-
-                    const reachable = (skip = -1) => {
-                        seen.fill(0);
-                        seen[entry.cell] = 1;
-                        const queue = [entry.cell];
-                        for (const a of queue) {
-                            for (const edge of incident[a]!) {
-                                const e = board.edges[edge]!;
-                                const b = e.a === a ? e.b : e.a;
-                                const rb = roots[b]!;
-                                if (
-                                    seen[b] ||
-                                    rb === skip ||
-                                    forbiddenMark[rb] === stamp ||
-                                    ctx.edge(edge) === Separated
-                                )
-                                    continue;
-                                seen[b] = 1;
-                                queue.push(b);
+                            if (remaining > 0) unmet.push(lim);
+                            for (const r of activeRoots) {
+                                if (r === root || forbiddenMark[r] === stamp) continue;
+                                if (countInDir(r, lim.key, entry.x, entry.y) > remaining)
+                                    forbiddenMark[r] = stamp;
                             }
                         }
-                        return unmet.every(
-                            ({ includes, target }) => queue.filter(includes).length >= target,
-                        );
-                    };
-                    if (!reachable()) {
-                        entry.fails++;
-                        return false;
-                    }
-                    if (exits) {
-                        for (const [r, i] of exits) {
-                            if (forbiddenMark[r] === stamp || ctx.edge(i) !== Unknown) continue;
-                            if (!reachable(r)) {
-                                if (!ctx.join(i)) {
+
+                        // Flood in layers by the number of additional cells in the
+                        // counted half-plane. Entering any other cell costs zero.
+                        const flood = (skip: number, limit?: (typeof unmet)[number]) => {
+                            seen.fill(0);
+                            const queue = members.get(root)!.slice();
+                            for (const i of queue) seen[i] = 1;
+                            const remaining = limit
+                                ? limit.target - queue.filter(limit.includes).length
+                                : 0;
+                            let head = 0;
+                            for (let cost = 0; head < queue.length; cost++) {
+                                const next: number[] = [];
+                                while (head < queue.length) {
+                                    const a = queue[head++]!;
+                                    for (const edge of incident[a]!) {
+                                        const e = board.edges[edge]!;
+                                        const b = e.a === a ? e.b : e.a;
+                                        const rb = roots[b]!;
+                                        if (
+                                            seen[b] ||
+                                            rb === skip ||
+                                            forbiddenMark[rb] === stamp ||
+                                            ctx.edge(edge) === Separated
+                                        )
+                                            continue;
+                                        if (limit?.includes(b)) {
+                                            if (cost === remaining) continue;
+                                            next.push(b);
+                                        } else queue.push(b);
+                                        seen[b] = 1;
+                                    }
+                                }
+                                queue.push(...next);
+                            }
+                            return queue;
+                        };
+                        if (ctx.facts.OneSymbolPerRegion) {
+                            for (const r of activeRoots)
+                                if (owner[r] !== -1 && owner[r] !== entry.cell)
+                                    forbiddenMark[r] = stamp;
+                            for (const limit of unmet) {
+                                flood(-1, limit);
+                                for (const r of activeRoots) if (!seen[r]) forbiddenMark[r] = stamp;
+                            }
+                        }
+                        const exits = exitsByRoot.get(root);
+                        if (exits) {
+                            for (const [r, i] of exits) {
+                                if (forbiddenMark[r] !== stamp) continue;
+                                if (!ctx.separate(i)) {
                                     entry.fails++;
                                     return false;
                                 }
-                                return true;
+                            }
+                        }
+                        if (!unmet.length) continue;
+
+                        const reachable = (skip = -1) => {
+                            const queue = flood(skip);
+                            return unmet.every(
+                                ({ includes, target }) => queue.filter(includes).length >= target,
+                            );
+                        };
+                        if (!reachable()) {
+                            entry.fails++;
+                            return false;
+                        }
+                        if (ctx.facts.OneSymbolPerRegion) {
+                            // Skipping a mandatory component leaves too few cells for this
+                            // clue. Reserve it even if it is not adjacent to the compass.
+                            const candidates = activeRoots.filter((r) => seen[r] && r !== root);
+                            // Bound the quadratic cost of probing nonadjacent components.
+                            if (candidates.length <= 64)
+                                for (const r of candidates)
+                                    if (owner[r] === -1 && !reachable(r)) {
+                                        owner[r] = entry.cell;
+                                        changed = true;
+                                    }
+                        }
+                        if (exits) {
+                            for (const [r, i] of exits) {
+                                if (forbiddenMark[r] === stamp || ctx.edge(i) !== Unknown) continue;
+                                if (!reachable(r)) {
+                                    if (!ctx.join(i)) {
+                                        entry.fails++;
+                                        return false;
+                                    }
+                                    return true;
+                                }
                             }
                         }
                     }
-                }
+                    if (changed) {
+                        for (const [i, { a, b }] of board.edges.entries()) {
+                            const x = owner[roots[a]!]!,
+                                y = owner[roots[b]!]!;
+                            if (x < 0 || y < 0) continue;
+                            if (x === y ? !ctx.join(i) : !ctx.separate(i)) return false;
+                        }
+                        if (ctx.revision !== before) return true;
+                    }
+                } while (changed);
                 if (
                     ctx.revision === before &&
                     ctx.facts.OneSymbolPerRegion &&
