@@ -426,7 +426,11 @@ function StatusPill() {
                     labels ? (
                         <>
                             <span {...stylex.props(s.pill)}>
-                                {answer.status === "unique" ? "唯一解" : "多解 · 顯示第一組"}
+                                {answer.status === "unique"
+                                    ? "唯一解"
+                                    : answer.status === "multiple"
+                                      ? "多解 · 顯示第一組"
+                                      : "唯一性未確認 · 顯示第一組"}
                             </span>
                             {new Set(labels.filter(Boolean)).size} 個區域 · Esc 返回編輯
                         </>

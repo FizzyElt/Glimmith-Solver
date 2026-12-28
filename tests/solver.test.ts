@@ -24,6 +24,18 @@ test("unique fixture, multiple and impossible tilings", () => {
     assert.equal(solve(decodePuzzle(input(1, 1, 1))).status, "unique");
 });
 
+test("return the first validated solution when the uniqueness check times out", (t) => {
+    const p = decodePuzzle(input(2, 2, 2));
+    const answers = [...solutions(p)];
+    assert.equal(answers.length, 2);
+    const validateAnswer = t.mock.method(p.constraints[0]!, "validate");
+    const now = t.mock.method(performance, "now", () => 30_000);
+    now.mock.mockImplementationOnce(() => 0);
+    assert.deepEqual(solve(p), { status: "unconfirmed", labels: answers[0] });
+    assert.equal(validateAnswer.mock.callCount(), 1);
+    assert.deepEqual([...solutions(p)], answers);
+});
+
 test("reject malformed inputs and conflicting reverse edges", () => {
     const base = input(2, 2);
     const left = { cell: [1, 0], direction: "Left", state: "Joined" };

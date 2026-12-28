@@ -44,7 +44,12 @@ try {
     const p = decodePuzzle(JSON.parse(readFileSync(path, "utf8")));
     const result = solve(p);
     console.log(
-        { unsatisfiable: "無解", unique: "唯一解", multiple: "多解，顯示其中一組" }[result.status],
+        {
+            unsatisfiable: "無解",
+            unique: "唯一解",
+            multiple: "多解，顯示其中一組",
+            unconfirmed: "唯一性未確認，顯示第一組解",
+        }[result.status],
     );
     if (result.labels) {
         const digits = String(Math.max(...result.labels)).length;

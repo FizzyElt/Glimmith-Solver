@@ -8,6 +8,7 @@ export function probeEdges(
     state: Uint8Array,
     limit = 96,
     budget?: { remaining: number },
+    expired?: () => boolean,
 ) {
     const remaining = state.reduce((n, v) => n + Number(v === Unknown), 0);
     if (remaining > limit) return;
@@ -23,6 +24,7 @@ export function probeEdges(
         children: Uint8Array[] | undefined;
     for (const [edge, value] of state.entries()) {
         if (value !== Unknown) continue;
+        if (expired?.()) return;
         const joined = trial(edge, Joined),
             separated = trial(edge, Separated);
         if (!joined) return separated ? [separated.child] : [];

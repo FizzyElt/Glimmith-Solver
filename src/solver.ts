@@ -8,7 +8,11 @@ import { validate } from "./validate.ts";
 
 type Search = { stack: Uint8Array[]; grow: boolean; limit: number; remaining: number };
 
-export function* solutions(p: Puzzle): Generator<number[]> {
+export function solutions(p: Puzzle): Generator<number[]> {
+    return enumerate(p, Infinity);
+}
+
+function* enumerate(p: Puzzle, deadline: number): Generator<number[]> {
     const limit = p.constraints.reduce(
         (max, c) => Math.max(max, c.probeEdges === true ? 96 : c.probeEdges || 0),
         0,
@@ -28,7 +32,10 @@ export function* solutions(p: Puzzle): Generator<number[]> {
             searches.push(start(false, 192));
     }
     let search = searches[0]!;
+    // Only stop once a validated answer is available.
+    const expired = () => searches.length === 0 && performance.now() >= deadline;
     while (search.stack.length) {
+        if (expired()) return;
         if (search.remaining <= 0 && searches.length > 1) {
             search.remaining = 512;
             search = searches[(searches.indexOf(search) + 1) % searches.length]!;
@@ -62,7 +69,7 @@ export function* solutions(p: Puzzle): Generator<number[]> {
             branches.length === 2 &&
             branches.every((b) => b.assignments.length === 1)
         ) {
-            const children = probeEdges(p, state, search.limit, search);
+            const children = probeEdges(p, state, search.limit, search, expired);
             if (children) {
                 stack.push(...children);
                 continue;
@@ -77,9 +84,12 @@ export function* solutions(p: Puzzle): Generator<number[]> {
 }
 
 export function solve(p: Puzzle) {
-    const iterator = solutions(p);
+    const deadline = performance.now() + 30_000;
+    const iterator = enumerate(p, deadline);
     const first = iterator.next();
     if (first.done) return { status: "unsatisfiable" } as const;
-    const status = iterator.next().done ? "unique" : "multiple";
+    const second = iterator.next();
+    const status =
+        performance.now() >= deadline ? "unconfirmed" : second.done ? "unique" : "multiple";
     return { status, labels: first.value } as const;
 }
