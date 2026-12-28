@@ -674,3 +674,36 @@ test("compass distinguishes a blank direction from zero", async ({ page }) => {
     await page.mouse.move(0, 0);
     await expect(board.getByLabel("左0")).toHaveCount(0);
 });
+
+test("shared shortcuts cycle twins, inequalities and roses without stealing input focus", async ({
+    page,
+}) => {
+    await page.goto("/");
+    await page.getByRole("button", { name: "新盤面" }).click();
+    for (const [key, name] of [
+        ["t", "雙生"],
+        ["t", "異生"],
+        ["t", "雙生"],
+        ["i", "尖端向右或下"],
+        ["i", "尖端向左或上"],
+        ["r", "紅圓窗"],
+        ["r", "藍方窗"],
+        ["d", "差值"],
+        ["r", "藍方窗"],
+        ["d", "差值"],
+    ] as const) {
+        await page.keyboard.press(key);
+        await expect(page.getByRole("button", { name, exact: true })).toHaveAttribute(
+            "aria-pressed",
+            "true",
+        );
+    }
+    const input = page.getByLabel("差值數字");
+    await input.focus();
+    await page.keyboard.press("t");
+    await expect(input).toBeFocused();
+    await expect(page.getByRole("button", { name: "差值", exact: true })).toHaveAttribute(
+        "aria-pressed",
+        "true",
+    );
+});

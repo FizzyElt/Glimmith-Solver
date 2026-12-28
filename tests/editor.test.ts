@@ -224,3 +224,45 @@ test("hover-to-type area digits and piece memory/deletion work in editor store",
     store.trigger.deletePiece({ location: "0,0" });
     assert.equal(store.get().context.draft.pieces["0,0"], undefined);
 });
+
+test("replacing a cell symbol preserves undo history and erasing a blank cell does nothing", () => {
+    const store = createEditorStore();
+    store.trigger.newBoard();
+    const location = "0,0";
+    const paint = { location, erase: false, pushHistory: true };
+    store.trigger.selectTool({ tool: "compass" });
+    store.trigger.applyCellSymbol(paint);
+    const compass = store.get().context.draft;
+    store.trigger.setPiece({ location, shape: ["##"] });
+    assert.deepEqual(store.get().context.draft.compasses, {});
+    store.trigger.selectTool({ tool: "area" });
+    store.trigger.setHoveredCell({ location });
+    store.trigger.typeAreaDigit({ digit: "2", now: 100 });
+    assert.deepEqual(store.get().context.draft.pieces, {});
+    store.trigger.undo();
+    assert.deepEqual(store.get().context.draft.pieces[location], ["##"]);
+    store.trigger.undo();
+    assert.equal(store.get().context.draft, compass);
+    assert.deepEqual(compass.compasses[location], { Right: 2 });
+    const before = store.get().context;
+    store.trigger.applyCellSymbol({ ...paint, location: "1,0", erase: true });
+    assert.equal(store.get().context.past, before.past);
+    assert.equal(store.get().context.future, before.future);
+});
+
+test("clearing marks keeps rules and holes while a new board only keeps dimensions", () => {
+    const store = createEditorStore();
+    store.trigger.newBoard();
+    const blank = store.get().context.draft;
+    store.trigger.toggleCell({ x: 0, y: 0, on: false, pushHistory: true });
+    store.trigger.toggleRule({ rule: "match" });
+    store.trigger.setPiece({ location: "1,0", shape: ["#"] });
+    const original = store.get().context.draft;
+    store.trigger.clearMarks();
+    assert.deepEqual(store.get().context.draft, { ...original, pieces: {} });
+    store.trigger.newBoard();
+    assert.deepEqual(store.get().context.draft, blank);
+    store.trigger.undo();
+    store.trigger.undo();
+    assert.deepEqual(store.get().context.draft.pieces, { "1,0": ["#"] });
+});

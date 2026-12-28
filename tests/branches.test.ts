@@ -154,16 +154,20 @@ test("joins merge known regions and cuts split possible regions independently", 
     const p = line(3);
     const ctx = new SolverContext(p, p.initial.slice());
     const possible = ctx.possibleRegions();
+    assert.deepEqual([...ctx.regionMembers.values()], [[0], [1], [2]]);
     assert.deepEqual([...ctx.regions.sizes], [1, 1, 1]);
     assert.deepEqual([...possible.sizes], [3, 0, 0]);
 
     assert.ok(ctx.join(0));
     const joined = ctx.regions;
+    const members = ctx.regionMembers;
+    assert.deepEqual([...members.values()], [[0, 1], [2]]);
     assert.deepEqual([...joined.sizes], [2, 0, 1]);
     assert.equal(ctx.possibleRegions(), possible);
 
     assert.ok(ctx.separate(1));
     assert.equal(ctx.regions, joined);
+    assert.equal(ctx.regionMembers, members);
     assert.deepEqual([...ctx.possibleRegions().sizes], [2, 0, 1]);
 });
 
@@ -175,7 +179,7 @@ test("switching search order before a late first answer enumerates each solution
     };
     const results = [...solutions({ ...p, constraints: [...p.constraints, late] })];
     assert.equal(results.length, 256);
-    assert.equal(new Set(results.map(labels=>labels.join())).size, 256);
-    assert.ok(results.every(labels=>labels[0]!==labels[1] && labels[1]!==labels[2]));
+    assert.equal(new Set(results.map((labels) => labels.join())).size, 256);
+    assert.ok(results.every((labels) => labels[0] !== labels[1] && labels[1] !== labels[2]));
     assert.deepEqual(p.initial, new Uint8Array(10));
 });

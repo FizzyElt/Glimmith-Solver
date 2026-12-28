@@ -136,16 +136,22 @@ export function flipShape(rows: string[]): string[] {
     return rows.map((r) => Array.from(r).reverse().join(""));
 }
 
-export interface Draft {
+export interface Draft extends DraftMarks, GlobalRules {
+    rows: string[];
+}
+
+interface DraftMarks {
     towers: Record<string, number>;
     compasses: Record<string, CompassCounts>;
     areas: Record<string, number>;
     fences: Record<string, Pattern>;
     pieces: Record<string, string[]>;
     roses: Record<string, RoseKind>;
-    rows: string[];
     // Numeric marks encode absolute area differences, including zero.
     marks: Record<string, Mark | number>;
+}
+
+interface GlobalRules {
     shapes: string[][];
     pool: boolean;
     match: boolean;
@@ -160,6 +166,26 @@ export interface Draft {
         | null
         | { _tag: "RegionSize"; size: number }
         | { _tag: "RegionRange"; min?: number; max?: number };
+}
+
+export function emptyMarks(): DraftMarks {
+    return { marks: {}, towers: {}, compasses: {}, areas: {}, fences: {}, pieces: {}, roses: {} };
+}
+
+export function emptyRules(): GlobalRules {
+    return {
+        shapes: [],
+        pool: false,
+        match: false,
+        mismatch: false,
+        mixing: false,
+        differentiation: false,
+        loopPattern: false,
+        brickPattern: false,
+        solitary: false,
+        rectangle: null,
+        limit: null,
+    };
 }
 
 export const id = (x: number, y: number, down: boolean) => [x, y, Number(down)].join(",");
@@ -194,32 +220,7 @@ export function resize(
             ? row.slice(0, cell.x) + (cell.on ? "#" : ".") + row.slice(cell.x + 1)
             : row;
     });
-    const marks = Object.fromEntries(
-        Object.entries(d.marks).filter(([key]) => {
-            const { x, y, down } = position(key);
-            return rows[y]?.[x] === "#" && rows[y + Number(down)]?.[x + Number(!down)] === "#";
-        }),
-    );
-    const inside = ([key]: [string, unknown]) => {
-        const { x, y } = position(key);
-        return rows[y]?.[x] === "#";
-    };
-    const compasses = Object.fromEntries(Object.entries(d.compasses).filter(inside));
-    const areas = Object.fromEntries(Object.entries(d.areas).filter(inside));
-    const fences = Object.fromEntries(Object.entries(d.fences).filter(inside));
-    const pieces = Object.fromEntries(Object.entries(d.pieces).filter(inside));
-    const roses = Object.fromEntries(Object.entries(d.roses).filter(inside));
-    return {
-        ...d,
-        rows,
-        towers: shiftTowers(d, rows),
-        marks,
-        roses,
-        pieces,
-        fences,
-        areas,
-        compasses,
-    };
+    return updateRows(d, rows);
 }
 
 export function expandSide(d: Draft, side: BoardSide, delta: 1 | -1): Draft {
@@ -243,6 +244,10 @@ export function expandSide(d: Draft, side: BoardSide, delta: 1 | -1): Draft {
               ? d.rows.map((r) => "#" + r)
               : d.rows.map((r) => r.slice(1));
 
+    return updateRows(d, rows, dx, dy);
+}
+
+function updateRows(d: Draft, rows: string[], dx = 0, dy = 0): Draft {
     const shiftCells = <T>(record: Record<string, T>): Record<string, T> => {
         const out: Record<string, T> = {};
         for (const [key, value] of Object.entries(record)) {
@@ -348,12 +353,7 @@ export function toJSON(d: Draft) {
 export function fromJSON(input: unknown): Draft {
     const { width, height } = decodePuzzle(input);
     const { board, clues, givens, rules } = input as ReturnType<typeof toJSON>;
-    const towers: Draft["towers"] = {};
-    const marks: Draft["marks"] = {};
-    const compasses: Draft["compasses"] = {};
-    const areas: Draft["areas"] = {};
-    const fences: Draft["fences"] = {};
-    const pieces: Draft["pieces"] = {};
+    const { marks, towers, compasses, areas, fences, pieces, roses } = emptyMarks();
     for (const edge of [...givens, ...clues]) {
         if ("vertex" in edge && edge.vertex !== undefined) {
             towers[edge.vertex.join(",")] = edge.count;
@@ -389,7 +389,6 @@ export function fromJSON(input: unknown): Draft {
                         : "Greater"
                     : edge._tag;
     }
-    const roses: Draft["roses"] = {};
     for (const { cell, kind } of rules.find((r) => "symbols" in r)?.symbols ?? [])
         roses[cell.join(",")] = kind;
     const fixed = rules.find((r) => r._tag === "RegionSize");

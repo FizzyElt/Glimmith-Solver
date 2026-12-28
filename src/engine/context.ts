@@ -31,6 +31,7 @@ export class SolverContext {
     readonly #state: Uint8Array;
     #candidates: readonly Placement[] | undefined;
     #regions: ReturnType<typeof components> | undefined;
+    #regionMembers: ReadonlyMap<number, readonly number[]> | undefined;
     #possibleRegions: ReturnType<typeof components> | undefined;
     #revision = 0;
     get revision() {
@@ -45,6 +46,19 @@ export class SolverContext {
     }
     get regions() {
         return (this.#regions ??= components(this.board, this.#state, false));
+    }
+    get regionMembers(): ReadonlyMap<number, readonly number[]> {
+        if (this.#regionMembers) return this.#regionMembers;
+        const { roots } = this.regions;
+        const members = new Map<number, number[]>();
+        for (let i = 0; i < roots.length; i++) {
+            if (!this.board.active[i]) continue;
+            const root = roots[i]!;
+            const cells = members.get(root);
+            if (cells) cells.push(i);
+            else members.set(root, [i]);
+        }
+        return (this.#regionMembers = members);
     }
     possibleRegions() {
         return (this.#possibleRegions ??= components(this.board, this.#state, true));
@@ -62,8 +76,10 @@ export class SolverContext {
         if (this.edge(i) !== Unknown) return this.edge(i) === value;
         this.#state[i] = value;
         // Unknown edges already connect possible regions. Only a cut can split them.
-        if (value === Joined) this.#regions = undefined;
-        else this.#possibleRegions = undefined;
+        if (value === Joined) {
+            this.#regions = undefined;
+            this.#regionMembers = undefined;
+        } else this.#possibleRegions = undefined;
         this.#revision++;
         return true;
     }

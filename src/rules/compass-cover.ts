@@ -1,11 +1,8 @@
 import type { SolverContext } from "../engine/context.ts";
+import type { CompassEntry } from "./compass-limits.ts";
 import type { CompassCounts } from "./compass.ts";
 
 import { Separated } from "../engine/model.ts";
-
-export function minimumArea(c: CompassCounts) {
-    return 1 + Math.max((c.Up ?? 0) + (c.Down ?? 0), (c.Left ?? 0) + (c.Right ?? 0));
-}
 
 type Used = { Up: number; Down: number; Left: number; Right: number };
 
@@ -28,24 +25,13 @@ function fits(c: CompassCounts, dx: number, dy: number, exact: boolean, used: Us
 // owner without crossing a cut, another compass, or an impossible cell.
 export function compassCover(
     ctx: SolverContext,
-    clues: ReadonlyMap<number, CompassCounts>,
+    clues: ReadonlyMap<number, CompassEntry>,
     incident: readonly number[][],
     exact: boolean,
-    onFail?: (cell: number) => void,
 ) {
     const { board } = ctx;
     const { roots, sizes } = ctx.regions;
-    const members = new Map<number, number[]>();
-    for (let i = 0; i < board.active.length; i++) {
-        if (!board.active[i]) continue;
-        const r = roots[i]!;
-        let list = members.get(r);
-        if (!list) {
-            list = [];
-            members.set(r, list);
-        }
-        list.push(i);
-    }
+    const members = ctx.regionMembers;
     const clueRoots = new Set<number>();
     for (const cell of clues.keys()) clueRoots.add(roots[cell]!);
 
@@ -66,9 +52,8 @@ export function compassCover(
     const owners = board.active.map(() => 0n);
     let bit = 1n;
 
-    for (const [cell, c] of clues) {
-        const x = cell % width,
-            y = Math.floor(cell / width);
+    for (const entry of clues.values()) {
+        const { cell, x, y, counts: c } = entry;
         const root = roots[cell]!;
         const own = members.get(root)!;
         const used: Used = { Up: 0, Down: 0, Left: 0, Right: 0 };
@@ -90,7 +75,7 @@ export function compassCover(
             (c.Left !== undefined && used.Left > c.Left) ||
             (c.Right !== undefined && used.Right > c.Right)
         ) {
-            onFail?.(cell);
+            entry.fails++;
             return false;
         }
 
@@ -102,7 +87,7 @@ export function compassCover(
         const pr = possible.roots[cell]!;
         possibleDemand[pr] = possibleDemand[pr]! + need;
         if (possibleDemand[pr]! > possible.sizes[pr]!) {
-            onFail?.(cell);
+            entry.fails++;
             return false;
         }
 
@@ -159,7 +144,7 @@ export function compassCover(
             (c.Left !== undefined && reachLeft < c.Left) ||
             (c.Right !== undefined && reachRight < c.Right)
         ) {
-            onFail?.(cell);
+            entry.fails++;
             return false;
         }
         bit <<= 1n;

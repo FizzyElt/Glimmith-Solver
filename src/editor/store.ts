@@ -10,6 +10,8 @@ import mixed from "../../fixtures/mixed.json" with { type: "json" };
 import {
     appendAreaDigit,
     cycleToolVariant,
+    emptyMarks,
+    emptyRules,
     expandSide,
     fromJSON,
     isMark,
@@ -122,6 +124,35 @@ export function hasGlobalRules(d: Draft): boolean {
     );
 }
 
+function emptyTyping() {
+    return { digits: "", time: 0, cell: null };
+}
+
+function clearCellSymbols(draft: Draft, location: string): Draft {
+    const withoutCell = <T>(values: Record<string, T>) => {
+        const copy = { ...values };
+        delete copy[location];
+        return copy;
+    };
+    return {
+        ...draft,
+        compasses: withoutCell(draft.compasses),
+        areas: withoutCell(draft.areas),
+        fences: withoutCell(draft.fences),
+        pieces: withoutCell(draft.pieces),
+        roses: withoutCell(draft.roses),
+    };
+}
+
+function replaceBoard(ctx: EditorContext, draft: Draft, notice = "") {
+    return withDraft(ctx, draft, true, {
+        selectedArea: null,
+        areaTyping: emptyTyping(),
+        view: defaultView,
+        notice,
+    });
+}
+
 function withDraft(
     ctx: EditorContext,
     next: Draft,
@@ -162,7 +193,7 @@ export function createEditorStore(initialDraft: Draft = fromJSON(mixed)) {
             areaValue: 3,
             selectedArea: null,
             hoveredCell: null,
-            areaTyping: { digits: "", time: 0, cell: null },
+            areaTyping: emptyTyping(),
             answer: null,
             busy: false,
             error: "",
@@ -176,8 +207,7 @@ export function createEditorStore(initialDraft: Draft = fromJSON(mixed)) {
                 tool: event.tool,
                 lastRose: isRose(event.tool) ? event.tool : ctx.lastRose,
                 selectedArea: event.tool === "area" ? ctx.selectedArea : null,
-                areaTyping:
-                    event.tool === "area" ? ctx.areaTyping : { digits: "", time: 0, cell: null },
+                areaTyping: event.tool === "area" ? ctx.areaTyping : emptyTyping(),
                 answer: null,
                 busy: false,
                 error: "",
@@ -216,12 +246,12 @@ export function createEditorStore(initialDraft: Draft = fromJSON(mixed)) {
             setAreaValue: (ctx, event: { value: number }): EditorContext => ({
                 ...ctx,
                 areaValue: Math.min(4096, Math.max(1, event.value)),
-                areaTyping: { digits: "", time: 0, cell: null },
+                areaTyping: emptyTyping(),
             }),
             stepArea: (ctx, event: { delta: 1 | -1 }): EditorContext => ({
                 ...ctx,
                 areaValue: stepAreaValue(ctx.areaValue, getMaxArea(ctx.draft), event.delta),
-                areaTyping: { digits: "", time: 0, cell: null },
+                areaTyping: emptyTyping(),
             }),
             cycleVariant: (ctx, event: { delta: 1 | -1 }): EditorContext => {
                 if (ctx.busy || ctx.answer) return ctx;
@@ -229,7 +259,7 @@ export function createEditorStore(initialDraft: Draft = fromJSON(mixed)) {
                     return {
                         ...ctx,
                         areaValue: stepAreaValue(ctx.areaValue, getMaxArea(ctx.draft), event.delta),
-                        areaTyping: { digits: "", time: 0, cell: null },
+                        areaTyping: emptyTyping(),
                     };
                 }
                 if (ctx.tool === "difference")
@@ -254,7 +284,7 @@ export function createEditorStore(initialDraft: Draft = fromJSON(mixed)) {
             selectAreaCell: (ctx, event: { location: string | null }): EditorContext => ({
                 ...ctx,
                 selectedArea: event.location,
-                areaTyping: { digits: "", time: 0, cell: null },
+                areaTyping: emptyTyping(),
             }),
             setHoveredCell: (ctx, event: { location: string | null }): EditorContext =>
                 ctx.hoveredCell === event.location ? ctx : { ...ctx, hoveredCell: event.location },
@@ -293,98 +323,53 @@ export function createEditorStore(initialDraft: Draft = fromJSON(mixed)) {
             ): EditorContext => {
                 const { location, erase, pushHistory } = event;
                 const { draft, tool, areaValue, pattern, selectedArea } = ctx;
-                const rose = isRose(tool);
-                if (erase) {
-                    if (
-                        !(location in draft.compasses) &&
-                        !(location in draft.areas) &&
-                        !(location in draft.fences) &&
-                        !(location in draft.pieces) &&
-                        !(location in draft.roses)
-                    ) {
-                        return ctx;
-                    }
+                const placingArea = tool === "area" && !erase;
+                if (
+                    placingArea &&
+                    draft.areas[location] === areaValue &&
+                    !draft.roses[location] &&
+                    !draft.pieces[location] &&
+                    !draft.fences[location]
+                ) {
+                    return { ...ctx, selectedArea: location, areaTyping: emptyTyping() };
                 }
-                if (tool === "area" && !erase) {
-                    if (
-                        draft.areas[location] === areaValue &&
-                        !draft.roses[location] &&
-                        !draft.pieces[location] &&
-                        !draft.fences[location]
-                    ) {
-                        return {
-                            ...ctx,
-                            selectedArea: location,
-                            areaTyping: { digits: "", time: 0, cell: null },
-                        };
-                    }
+
+                if (
+                    erase &&
+                    ![draft.compasses, draft.areas, draft.fences, draft.pieces, draft.roses].some(
+                        (values) => location in values,
+                    )
+                )
+                    return ctx;
+
+                const next = clearCellSymbols(draft, location);
+                if (!erase) {
+                    if (placingArea) next.areas[location] = areaValue;
+                    else if (tool === "compass") next.compasses[location] = ctx.compass;
+                    else if (tool === "palisade") next.fences[location] = pattern;
+                    else if (isRose(tool)) next.roses[location] = tool;
+                    else next.roses = draft.roses;
                 }
-                const compasses = { ...draft.compasses };
-                if (tool === "compass" && !erase) compasses[location] = ctx.compass;
-                else delete compasses[location];
-                const areas = { ...draft.areas };
-                if (tool === "area" && !erase) areas[location] = areaValue;
-                else delete areas[location];
-                const fences = { ...draft.fences };
-                if (tool === "palisade" && !erase) fences[location] = pattern;
-                else delete fences[location];
-                const pieces = { ...draft.pieces };
-                delete pieces[location];
-                const roses = { ...draft.roses };
-                if (erase || tool === "compass" || tool === "palisade" || tool === "area")
-                    delete roses[location];
-                else if (rose) roses[location] = tool;
 
-                const nextSelectedArea =
-                    tool === "area" && !erase
-                        ? location
-                        : erase && selectedArea === location
-                          ? null
-                          : selectedArea;
-                const nextTyping =
-                    (tool === "area" && !erase) || (erase && selectedArea === location)
-                        ? { digits: "", time: 0, cell: null }
-                        : ctx.areaTyping;
-
-                return withDraft(
-                    ctx,
-                    { ...draft, roses, pieces, fences, areas, compasses },
-                    pushHistory,
-                    {
-                        selectedArea: nextSelectedArea,
-                        areaTyping: nextTyping,
-                    },
-                );
+                if (placingArea || (erase && selectedArea === location)) {
+                    return withDraft(ctx, next, pushHistory, {
+                        selectedArea: placingArea ? location : null,
+                        areaTyping: emptyTyping(),
+                    });
+                }
+                return withDraft(ctx, next, pushHistory);
             },
             setPiece: (ctx, event: { location: string; shape: string[] }): EditorContext => {
                 const { location, shape } = event;
-                const roses = { ...ctx.draft.roses };
-                delete roses[location];
-                const compasses = { ...ctx.draft.compasses };
-                const fences = { ...ctx.draft.fences };
-                delete compasses[location];
-                delete fences[location];
-                const areas = { ...ctx.draft.areas };
-                delete areas[location];
-                return withDraft(
-                    ctx,
-                    {
-                        ...ctx.draft,
-                        roses,
-                        compasses,
-                        fences,
-                        areas,
-                        pieces: { ...ctx.draft.pieces, [location]: shape },
-                    },
-                    true,
-                    { lastPiece: shape },
-                );
+                const next = clearCellSymbols(ctx.draft, location);
+                next.pieces[location] = shape;
+                return withDraft(ctx, next, true, { lastPiece: shape });
             },
             deletePiece: (ctx, event: { location: string }): EditorContext => {
                 if (!(event.location in ctx.draft.pieces)) return ctx;
                 const pieces = { ...ctx.draft.pieces };
                 delete pieces[event.location];
-                return withDraft(ctx, { ...ctx.draft, pieces }, true);
+                return withDraft(ctx, { ...ctx.draft, pieces });
             },
             typeAreaDigit: (ctx, event: { digit: string; now: number }): EditorContext => {
                 if (ctx.busy || ctx.answer || ctx.tool !== "area") return ctx;
@@ -399,27 +384,13 @@ export function createEditorStore(initialDraft: Draft = fromJSON(mixed)) {
                 if (!targetCell) {
                     return { ...ctx, areaValue: next.value, areaTyping };
                 }
-                const roses = { ...ctx.draft.roses };
-                const pieces = { ...ctx.draft.pieces };
-                const compasses = { ...ctx.draft.compasses };
-                const fences = { ...ctx.draft.fences };
-                delete roses[targetCell];
-                delete pieces[targetCell];
-                delete compasses[targetCell];
-                delete fences[targetCell];
-                return withDraft(
-                    ctx,
-                    {
-                        ...ctx.draft,
-                        roses,
-                        pieces,
-                        compasses,
-                        fences,
-                        areas: { ...ctx.draft.areas, [targetCell]: next.value },
-                    },
-                    !continuing,
-                    { areaValue: next.value, selectedArea: targetCell, areaTyping },
-                );
+                const draft = clearCellSymbols(ctx.draft, targetCell);
+                draft.areas[targetCell] = next.value;
+                return withDraft(ctx, draft, !continuing, {
+                    areaValue: next.value,
+                    selectedArea: targetCell,
+                    areaTyping,
+                });
             },
             backspaceArea: (
                 ctx,
@@ -451,7 +422,7 @@ export function createEditorStore(initialDraft: Draft = fromJSON(mixed)) {
                 delete areas[activeCell];
                 return withDraft(ctx, { ...ctx.draft, areas }, true, {
                     selectedArea: activeCell,
-                    areaTyping: { digits: "", time: 0, cell: null },
+                    areaTyping: emptyTyping(),
                 });
             },
             moveSelectedArea: (ctx, event: { dx: number; dy: number }): EditorContext => {
@@ -464,20 +435,20 @@ export function createEditorStore(initialDraft: Draft = fromJSON(mixed)) {
                     ...ctx,
                     selectedArea: next,
                     hoveredCell: null,
-                    areaTyping: { digits: "", time: 0, cell: null },
+                    areaTyping: emptyTyping(),
                 };
             },
             resizeBoard: (ctx, event: { width: number; height: number }): EditorContext =>
-                withDraft(ctx, resize(ctx.draft, event.width, event.height), true),
+                withDraft(ctx, resize(ctx.draft, event.width, event.height)),
             expandBoardSide: (ctx, event: { side: BoardSide; delta: 1 | -1 }): EditorContext => {
                 const next = expandSide(ctx.draft, event.side, event.delta);
                 if (next === ctx.draft) return ctx;
-                return withDraft(ctx, next, true);
+                return withDraft(ctx, next);
             },
             setLimit: (ctx, event: { limit: Draft["limit"] }): EditorContext =>
-                withDraft(ctx, { ...ctx.draft, limit: event.limit }, true),
+                withDraft(ctx, { ...ctx.draft, limit: event.limit }),
             setRectangle: (ctx, event: { rectangle: Draft["rectangle"] }): EditorContext =>
-                withDraft(ctx, { ...ctx.draft, rectangle: event.rectangle }, true),
+                withDraft(ctx, { ...ctx.draft, rectangle: event.rectangle }),
             toggleRule: (
                 ctx,
                 event: {
@@ -492,9 +463,9 @@ export function createEditorStore(initialDraft: Draft = fromJSON(mixed)) {
                         | "pool";
                 },
             ): EditorContext =>
-                withDraft(ctx, { ...ctx.draft, [event.rule]: !ctx.draft[event.rule] }, true),
+                withDraft(ctx, { ...ctx.draft, [event.rule]: !ctx.draft[event.rule] }),
             setShapes: (ctx, event: { shapes: string[][] }): EditorContext =>
-                withDraft(ctx, { ...ctx.draft, shapes: event.shapes }, true),
+                withDraft(ctx, { ...ctx.draft, shapes: event.shapes }),
             removePoolShape: (ctx, event: { index: number }): EditorContext =>
                 withDraft(
                     ctx,
@@ -502,91 +473,31 @@ export function createEditorStore(initialDraft: Draft = fromJSON(mixed)) {
                     true,
                 ),
             clearGlobalRules: (ctx): EditorContext =>
-                withDraft(
-                    ctx,
-                    {
-                        ...ctx.draft,
-                        limit: null,
-                        rectangle: null,
-                        match: false,
-                        mismatch: false,
-                        mixing: false,
-                        differentiation: false,
-                        loopPattern: false,
-                        brickPattern: false,
-                        solitary: false,
-                        pool: false,
-                        shapes: [],
-                    },
-                    true,
-                ),
+                withDraft(ctx, { ...ctx.draft, ...emptyRules() }),
             newBoard: (ctx): EditorContext =>
-                withDraft(
+                replaceBoard(
                     ctx,
                     {
-                        ...ctx.draft,
                         rows: ctx.draft.rows.map((r) => "#".repeat(r.length)),
-                        marks: {},
-                        towers: {},
-                        roses: {},
-                        areas: {},
-                        compasses: {},
-                        fences: {},
-                        pieces: {},
-                        pool: false,
-                        match: false,
-                        mismatch: false,
-                        mixing: false,
-                        differentiation: false,
-                        loopPattern: false,
-                        brickPattern: false,
-                        solitary: false,
-                        rectangle: null,
-                        shapes: [],
-                        limit: null,
+                        ...emptyMarks(),
+                        ...emptyRules(),
                     },
-                    true,
-                    {
-                        selectedArea: null,
-                        areaTyping: { digits: "", time: 0, cell: null },
-                        view: defaultView,
-                        notice: "已建立新盤面（Ctrl+Z 可復原）",
-                    },
+                    "已建立新盤面（Ctrl+Z 可復原）",
                 ),
             loadSample: (ctx, event?: { data?: unknown; name?: string }): EditorContext =>
-                withDraft(ctx, fromJSON(event?.data ?? mixed), true, {
-                    selectedArea: null,
-                    areaTyping: { digits: "", time: 0, cell: null },
-                    view: defaultView,
-                    notice: event?.name ? `已載入範例：${event.name}` : "",
-                }),
-            importDraft: (ctx, event: { draft: Draft; notice?: string }): EditorContext =>
-                withDraft(ctx, event.draft, true, {
-                    selectedArea: null,
-                    areaTyping: { digits: "", time: 0, cell: null },
-                    view: defaultView,
-                    notice: event.notice ?? "",
-                }),
-            clearMarks: (ctx): EditorContext =>
-                withDraft(
+                replaceBoard(
                     ctx,
-                    {
-                        ...ctx.draft,
-                        marks: {},
-                        towers: {},
-                        roses: {},
-                        areas: {},
-                        compasses: {},
-                        fences: {},
-                        pieces: {},
-                    },
-                    true,
-                    {
-                        selectedArea: null,
-                        areaTyping: { digits: "", time: 0, cell: null },
-                        notice: "已清除所有標記（Ctrl+Z 可復原）",
-                    },
+                    fromJSON(event?.data ?? mixed),
+                    event?.name ? `已載入範例：${event.name}` : "",
                 ),
+            importDraft: (ctx, event: { draft: Draft; notice?: string }): EditorContext =>
+                replaceBoard(ctx, event.draft, event.notice),
+            clearMarks: (ctx): EditorContext =>
+                withDraft(ctx, { ...ctx.draft, ...emptyMarks() }, true, {
+                    selectedArea: null,
+                    areaTyping: emptyTyping(),
+                    notice: "已清除所有標記（Ctrl+Z 可復原）",
+                }),
             undo: (ctx): EditorContext => {
                 if (!ctx.past.length) return ctx;
                 const previous = ctx.past.at(-1)!;
@@ -715,17 +626,21 @@ editorStore.subscribe((snapshot) => {
     }
 });
 
+function validatedPuzzle(draft: Draft) {
+    const error = validateDraft(draft);
+    if (!error) return toJSON(draft);
+    editorStore.trigger.setError({ error });
+    return null;
+}
+
 export function runSolver() {
     const ctx = editorStore.get().context;
     if (ctx.busy || ctx.answer) {
         editorStore.trigger.resetSolve();
         return;
     }
-    const problem = validateDraft(ctx.draft);
-    if (problem) {
-        editorStore.trigger.setError({ error: problem });
-        return;
-    }
+    const puzzle = validatedPuzzle(ctx.draft);
+    if (!puzzle) return;
     const w = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
     activeWorker = w;
     editorStore.trigger.solveStarted();
@@ -742,19 +657,16 @@ export function runSolver() {
         w.terminate();
         editorStore.trigger.solveFailed({ error: "無法執行求解器" });
     };
-    w.postMessage(toJSON(ctx.draft));
+    w.postMessage(puzzle);
 }
 
 export function exportDraftJSON() {
     const ctx = editorStore.get().context;
-    const problem = validateDraft(ctx.draft);
-    if (problem) {
-        editorStore.trigger.setError({ error: problem });
-        return;
-    }
+    const puzzle = validatedPuzzle(ctx.draft);
+    if (!puzzle) return;
     const a = document.createElement("a");
     a.href = URL.createObjectURL(
-        new Blob([JSON.stringify(toJSON(ctx.draft), null, 2)], { type: "application/json" }),
+        new Blob([JSON.stringify(puzzle, null, 2)], { type: "application/json" }),
     );
     a.download = "glimmith.json";
     a.click();
@@ -763,13 +675,10 @@ export function exportDraftJSON() {
 
 export async function copyDraftJSON() {
     const ctx = editorStore.get().context;
-    const problem = validateDraft(ctx.draft);
-    if (problem) {
-        editorStore.trigger.setError({ error: problem });
-        return;
-    }
+    const puzzle = validatedPuzzle(ctx.draft);
+    if (!puzzle) return;
     try {
-        await navigator.clipboard.writeText(JSON.stringify(toJSON(ctx.draft), null, 2));
+        await navigator.clipboard.writeText(JSON.stringify(puzzle, null, 2));
         editorStore.trigger.setNotice({ notice: "已複製 JSON 到剪貼簿" });
     } catch {
         editorStore.trigger.setError({ error: "無法寫入剪貼簿" });

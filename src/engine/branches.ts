@@ -5,7 +5,7 @@ import { Joined, Separated, Unknown } from "./model.ts";
 
 export type BranchContext = Pick<
     SolverContext,
-    "edge" | "board" | "regions" | "candidates" | "allows"
+    "edge" | "board" | "regions" | "regionMembers" | "candidates" | "allows"
 >;
 export interface EdgeAssignment {
     readonly edge: number;

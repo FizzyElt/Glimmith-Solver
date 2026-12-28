@@ -6,72 +6,29 @@ import { incidentEdges } from "../engine/geometry.ts";
 import { type Board, Joined, Separated, Unknown } from "../engine/model.ts";
 import { definePlugin, edgeFields } from "../engine/plugin.ts";
 import { localOptions } from "./area-options.ts";
-import { compassCover, minimumArea } from "./compass-cover.ts";
+import { compassCover } from "./compass-cover.ts";
+import {
+    type CompassEntry,
+    type DirectionLimit,
+    minimumArea,
+    createEntry,
+    boardAxisCounts,
+    computeExcluded,
+    regionCounter,
+} from "./compass-limits.ts";
 
 const count = Schema.optionalKey(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)));
 const countsSchema = Schema.Struct({ Up: count, Right: count, Down: count, Left: count });
 export type CompassCounts = typeof countsSchema.Type;
 
-const compasses = new WeakMap<Board, Map<number, CompassCounts>>();
-const incidents = new WeakMap<Board, ReturnType<typeof incidentEdges>>();
-const axisCounts = new WeakMap<
-    Board,
-    {
-        rows: Int32Array;
-        cols: Int32Array;
-        prefixRow: Int32Array;
-        prefixCol: Int32Array;
-        total: number;
-    }
->();
-
-function boardAxisCounts(board: Board) {
-    let info = axisCounts.get(board);
-    if (info) return info;
-    const rows = new Int32Array(board.height);
-    const cols = new Int32Array(board.width);
-    let total = 0;
-    for (let y = 0; y < board.height; y++) {
-        for (let x = 0; x < board.width; x++) {
-            if (!board.active[y * board.width + x]) continue;
-            rows[y]!++;
-            cols[x]!++;
-            total++;
-        }
-    }
-    const prefixRow = new Int32Array(board.height + 1);
-    for (let y = 0; y < board.height; y++) prefixRow[y + 1] = prefixRow[y]! + rows[y]!;
-    const prefixCol = new Int32Array(board.width + 1);
-    for (let x = 0; x < board.width; x++) prefixCol[x + 1] = prefixCol[x]! + cols[x]!;
-    info = { rows, cols, prefixRow, prefixCol, total };
-    axisCounts.set(board, info);
-    return info;
+function createCompassState(board: Board) {
+    return {
+        clues: new Map<number, CompassEntry>(),
+        incident: incidentEdges(board),
+        axes: boardAxisCounts(board),
+    };
 }
-
-function maximumArea(board: Board, cell: number, c: CompassCounts) {
-    const { rows, cols, prefixRow, prefixCol, total } = boardAxisCounts(board);
-    const x = cell % board.width,
-        y = Math.floor(cell / board.width);
-    const maxV = (c.Up ?? prefixRow[y]!) + rows[y]! + (c.Down ?? total - prefixRow[y + 1]!);
-    const maxH = (c.Left ?? prefixCol[x]!) + cols[x]! + (c.Right ?? total - prefixCol[x + 1]!);
-    return Math.min(maxV, maxH);
-}
-
-interface CompassEntry {
-    readonly cell: number;
-    readonly x: number;
-    readonly y: number;
-    readonly counts: CompassCounts;
-    readonly limits: readonly {
-        key: keyof CompassCounts;
-        target: number;
-        includes: (i: number) => boolean;
-    }[];
-    excluded?: number[];
-    fails: number;
-}
-
-const compassEntries = new WeakMap<Board, CompassEntry[]>();
+const compasses = new WeakMap<Board, ReturnType<typeof createCompassState>>();
 
 export const compass = definePlugin(
     "Compass",
@@ -82,31 +39,18 @@ export const compass = definePlugin(
         counts: countsSchema,
     }),
     ({ cell: [x, y], counts }, { board, claimSymbol }) => {
-        const cell = y * board.width + x;
+        const entry = createEntry(board, x, y, counts);
+        const { cell, limits } = entry;
         if (x >= board.width || !board.active[cell]) throw new Error("Invalid Compass cell");
         claimSymbol(cell, "Compass");
-        const clues = compasses.get(board) ?? new Map<number, CompassCounts>();
+        let state = compasses.get(board);
+        if (!state) {
+            state = createCompassState(board);
+            compasses.set(board, state);
+        }
+        const { clues, incident, axes } = state;
         const first = !clues.size;
-        clues.set(cell, counts);
-        compasses.set(board, clues);
-        const incident = incidents.get(board) ?? incidentEdges(board);
-        incidents.set(board, incident);
-
-        // Each direction covers an entire half-plane, including diagonal cells.
-        const tests = {
-            Up: (i: number) => i < y * board.width,
-            Down: (i: number) => i >= (y + 1) * board.width,
-            Left: (i: number) => i % board.width < x,
-            Right: (i: number) => i % board.width > x,
-        };
-        const limits = (Object.keys(counts) as (keyof CompassCounts)[]).map((key) => ({
-            key,
-            target: counts[key]!,
-            includes: tests[key],
-        }));
-        const entries = compassEntries.get(board) ?? [];
-        entries.push({ cell, x, y, counts, limits, fails: 0 });
-        compassEntries.set(board, entries);
+        clues.set(cell, entry);
 
         const matches = (cells: readonly number[]) =>
             limits.every(({ target, includes }) => cells.filter(includes).length === target);
@@ -115,76 +59,15 @@ export const compass = definePlugin(
             return (exactCover ??=
                 !!facts.OneSymbolPerRegion &&
                 facts.SymbolCount === clues.size &&
-                [...clues.values()].reduce((n, c) => n + minimumArea(c), 0) === facts.ActiveCells);
+                [...clues.values()].reduce((n, c) => n + minimumArea(c.counts), 0) ===
+                    facts.ActiveCells);
         }
-
-        const axes = boardAxisCounts(board);
-        function computeExcluded(entry: CompassEntry) {
-            const { x: cx, y: cy, counts: c } = entry;
-            const minSelf = minimumArea(c);
-            const maxSelf = maximumArea(board, entry.cell, c);
-            const fails = (
-                n: number | undefined,
-                m: number | undefined,
-                distance: number,
-                stripMax: number,
-            ) => {
-                if (n === undefined) return false;
-                if (distance > 0) {
-                    if (n < distance + (m ?? 0)) return true;
-                    return m !== undefined && n - m > stripMax;
-                }
-                if (m === undefined) return false;
-                return distance === 0 ? n !== m : m < n - distance;
-            };
-            const list: number[] = [];
-            for (let i = 0; i < board.active.length; i++) {
-                if (!board.active[i]) continue;
-                const ox = i % board.width,
-                    oy = Math.floor(i / board.width);
-                const dx = ox - cx,
-                    dy = oy - cy;
-                const other = clues.get(i);
-                const stripUp = dy < 0 ? axes.prefixRow[cy]! - axes.prefixRow[oy]! : 0;
-                const stripDown = dy > 0 ? axes.prefixRow[oy + 1]! - axes.prefixRow[cy + 1]! : 0;
-                const stripLeft = dx < 0 ? axes.prefixCol[cx]! - axes.prefixCol[ox]! : 0;
-                const stripRight = dx > 0 ? axes.prefixCol[ox + 1]! - axes.prefixCol[cx + 1]! : 0;
-                if (
-                    fails(c.Up, other?.Up, -dy, stripUp) ||
-                    fails(c.Down, other?.Down, dy, stripDown) ||
-                    fails(c.Left, other?.Left, -dx, stripLeft) ||
-                    fails(c.Right, other?.Right, dx, stripRight)
-                ) {
-                    list.push(i);
-                    continue;
-                }
-                if (!other) continue;
-                const maxBoth = Math.min(maxSelf, maximumArea(board, i, other));
-                if (
-                    minSelf > maxBoth ||
-                    minimumArea(other) > maxBoth ||
-                    (dy < 0 && (c.Down ?? 0) + (other.Up ?? 0) - dy + 1 > maxBoth) ||
-                    (dy > 0 && (c.Up ?? 0) + (other.Down ?? 0) + dy + 1 > maxBoth) ||
-                    (dx < 0 && (c.Right ?? 0) + (other.Left ?? 0) - dx + 1 > maxBoth) ||
-                    (dx > 0 && (c.Left ?? 0) + (other.Right ?? 0) + dx + 1 > maxBoth)
-                )
-                    list.push(i);
-            }
-            return list;
-        }
-
-        let entryByCell: Map<number, CompassEntry> | undefined;
-        const recordFail = (c: number) => {
-            entryByCell ??= new Map(entries.map((e) => [e.cell, e]));
-            const e = entryByCell.get(c);
-            if (e) e.fails++;
-        };
 
         return {
             fallbackPlacements(facts) {
                 if (!first || !exact(facts)) return;
                 const pool = [];
-                for (const [i, c] of clues) {
+                for (const [i, { counts: c }] of clues) {
                     const size = minimumArea(c);
                     if (size > 6) return;
                     const options = localOptions(board).around(i, size);
@@ -198,29 +81,10 @@ export const compass = definePlugin(
             propagate(ctx) {
                 if (!first || ctx.candidates) return true;
                 const before = ctx.revision;
-                const { roots, sizes } = ctx.regions;
+                const { roots } = ctx.regions;
                 const N = roots.length;
-                const members = new Map<number, number[]>();
-                const minX = new Int32Array(N).fill(board.width);
-                const maxX = new Int32Array(N).fill(-1);
-                const minY = new Int32Array(N).fill(board.height);
-                const maxY = new Int32Array(N).fill(-1);
-                for (let i = 0; i < N; i++) {
-                    if (!board.active[i]) continue;
-                    const r = roots[i]!;
-                    let list = members.get(r);
-                    if (!list) {
-                        list = [];
-                        members.set(r, list);
-                    }
-                    list.push(i);
-                    const ix = i % board.width,
-                        iy = Math.floor(i / board.width);
-                    if (ix < minX[r]!) minX[r] = ix;
-                    if (ix > maxX[r]!) maxX[r] = ix;
-                    if (iy < minY[r]!) minY[r] = iy;
-                    if (iy > maxY[r]!) maxY[r] = iy;
-                }
+                const members = ctx.regionMembers;
+                const countInDir = regionCounter(ctx);
 
                 const exitsByRoot = new Map<number, Map<number, number>>();
                 const sepByRoot = new Map<number, Set<number>>();
@@ -245,40 +109,6 @@ export const compass = definePlugin(
                     }
                 }
 
-                const countInDir = (
-                    r: number,
-                    key: keyof CompassCounts,
-                    cx: number,
-                    cy: number,
-                ) => {
-                    if (key === "Up") {
-                        if (minY[r]! >= cy) return 0;
-                        if (maxY[r]! < cy) return sizes[r]!;
-                        let n = 0;
-                        for (const i of members.get(r)!) if (i < cy * board.width) n++;
-                        return n;
-                    }
-                    if (key === "Down") {
-                        if (maxY[r]! <= cy) return 0;
-                        if (minY[r]! > cy) return sizes[r]!;
-                        let n = 0;
-                        for (const i of members.get(r)!) if (i >= (cy + 1) * board.width) n++;
-                        return n;
-                    }
-                    if (key === "Left") {
-                        if (minX[r]! >= cx) return 0;
-                        if (maxX[r]! < cx) return sizes[r]!;
-                        let n = 0;
-                        for (const i of members.get(r)!) if (i % board.width < cx) n++;
-                        return n;
-                    }
-                    if (maxX[r]! <= cx) return 0;
-                    if (minX[r]! > cx) return sizes[r]!;
-                    let n = 0;
-                    for (const i of members.get(r)!) if (i % board.width > cx) n++;
-                    return n;
-                };
-
                 const activeRoots = [...members.keys()];
                 const seen = new Uint8Array(N);
                 const forbiddenMark = new Int32Array(N);
@@ -286,16 +116,16 @@ export const compass = definePlugin(
 
                 const owner = new Int32Array(N).fill(-1);
                 if (ctx.facts.OneSymbolPerRegion)
-                    for (const e of entries) owner[roots[e.cell]!] = e.cell;
+                    for (const e of clues.values()) owner[roots[e.cell]!] = e.cell;
                 // A new claim can block a path for an earlier compass.
                 let changed;
                 do {
                     changed = false;
-                    for (const entry of entries) {
+                    for (const entry of clues.values()) {
                         if (!entry.limits.length) continue;
                         const root = roots[entry.cell]!;
                         stamp++;
-                        entry.excluded ??= computeExcluded(entry);
+                        entry.excluded ??= computeExcluded(board, axes, clues, entry);
                         for (const i of entry.excluded) forbiddenMark[roots[i]!] = stamp;
                         if (forbiddenMark[root] === stamp) {
                             entry.fails++;
@@ -304,9 +134,9 @@ export const compass = definePlugin(
                         const seps = sepByRoot.get(root);
                         if (seps) for (const r of seps) forbiddenMark[r] = stamp;
 
-                        const unmet: (typeof entry.limits)[number][] = [];
+                        const unmet: DirectionLimit[] = [];
                         for (const lim of entry.limits) {
-                            const own = countInDir(root, lim.key, entry.x, entry.y);
+                            const own = countInDir(root, entry, lim);
                             const remaining = lim.target - own;
                             if (remaining < 0) {
                                 entry.fails++;
@@ -315,14 +145,13 @@ export const compass = definePlugin(
                             if (remaining > 0) unmet.push(lim);
                             for (const r of activeRoots) {
                                 if (r === root || forbiddenMark[r] === stamp) continue;
-                                if (countInDir(r, lim.key, entry.x, entry.y) > remaining)
-                                    forbiddenMark[r] = stamp;
+                                if (countInDir(r, entry, lim) > remaining) forbiddenMark[r] = stamp;
                             }
                         }
 
                         // Flood in layers by the number of additional cells in the
                         // counted half-plane. Entering any other cell costs zero.
-                        const flood = (skip: number, limit?: (typeof unmet)[number]) => {
+                        const flood = (skip: number, limit?: DirectionLimit) => {
                             seen.fill(0);
                             const queue = members.get(root)!.slice();
                             for (const i of queue) seen[i] = 1;
@@ -426,7 +255,7 @@ export const compass = definePlugin(
                     ctx.revision === before &&
                     ctx.facts.OneSymbolPerRegion &&
                     ctx.facts.SymbolCount === clues.size &&
-                    !compassCover(ctx, clues, incident, exact(ctx.facts), recordFail)
+                    !compassCover(ctx, clues, incident, exact(ctx.facts))
                 )
                     return false;
                 return true;
@@ -434,17 +263,7 @@ export const compass = definePlugin(
             *suggest(ctx) {
                 if (!first) return;
                 const { roots } = ctx.regions;
-                const members = new Map<number, number[]>();
-                for (let i = 0; i < board.active.length; i++) {
-                    if (!board.active[i]) continue;
-                    const r = roots[i]!;
-                    let list = members.get(r);
-                    if (!list) {
-                        list = [];
-                        members.set(r, list);
-                    }
-                    list.push(i);
-                }
+                const members = ctx.regionMembers;
                 const exitsByRoot = new Map<number, number[]>();
                 for (const [edge, { a, b }] of board.edges.entries()) {
                     if (ctx.edge(edge) !== Unknown) continue;
@@ -462,15 +281,13 @@ export const compass = definePlugin(
                 }
                 let bestExits: number[] | undefined;
                 let bestScore = Infinity;
-                for (const entry of entries) {
+                for (const entry of clues.values()) {
                     if (!entry.limits.length) continue;
                     const r = roots[entry.cell]!;
                     const cells = members.get(r)!;
-                    let unmet = 0;
-                    for (const { target, includes } of entry.limits) {
-                        const need = target - cells.filter(includes).length;
-                        if (need > 0) unmet += need;
-                    }
+                    const unmet = entry.limits.some(
+                        ({ target, includes }) => cells.filter(includes).length < target,
+                    );
                     if (!unmet) continue;
                     const exits = exitsByRoot.get(r);
                     if (!exits?.length) continue;

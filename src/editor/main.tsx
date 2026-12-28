@@ -27,10 +27,9 @@ import {
 } from "lucide-react";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-
-import { kinds } from "../rules/rose-window.ts";
 import "@fontsource-variable/noto-sans-tc";
 
+import { kinds } from "../rules/rose-window.ts";
 import {
     Board,
     RoseIcon,
@@ -40,14 +39,8 @@ import {
     DifferenceIcon,
 } from "./Board.tsx";
 import { CompassIcon, CompassPicker } from "./Compass.tsx";
-import {
-    IdImport,
-    importPuzzleEntry,
-    usePuzzleCatalog,
-    type PuzzleCatalogState,
-} from "./IdImport.tsx";
+import { IdImport, usePuzzleCatalog, type PuzzleCatalogState } from "./IdImport.tsx";
 import { canCycleTool, isComparison } from "./model.ts";
-import { findExactPublicIdMatches, normalizeQuery } from "../puzzle-catalog.ts";
 import { FencePicker, FenceIcon, names } from "./Palisade.tsx";
 import { isRose, roseLabels } from "./roses.ts";
 import { samples } from "./samples.ts";
@@ -56,14 +49,13 @@ import {
     copyDraftJSON,
     editorStore,
     exportDraftJSON,
-    getActiveAreaCell,
-    getAreaTypingTarget,
     getMaxArea,
     hasGlobalRules,
     importDraftText,
     runSolver,
 } from "./store.ts";
 import { s } from "./styles.ts";
+import { useEditorShortcuts } from "./useEditorShortcuts.ts";
 
 if (import.meta.env.DEV) void import("virtual:stylex:runtime");
 
@@ -101,6 +93,10 @@ const dockItems = [
     ["piece", "拼塊", "B", <Puzzle size={19} />, "點選格子繪製形狀，Shift+點擊可重複貼上"],
     ["erase", "橡皮擦", "E", <Eraser size={19} />, "點擊格心或邊界清除標記"],
 ] as const;
+
+// The first button for a shared shortcut selects the initial variant.
+const shortcuts = new Map<string, (typeof dockItems)[number][0]>();
+for (const [tool, , key] of dockItems) if (!shortcuts.has(key)) shortcuts.set(key, tool);
 
 const groupBreakAfter = new Set([2, 7, 12]);
 
@@ -616,8 +612,7 @@ function App() {
     const [samplesOpen, setSamplesOpen] = useState(false);
     const [idImportOpen, setIdImportOpen] = useState(false);
     const catalog = usePuzzleCatalog();
-    const catalogRef = useRef(catalog);
-    catalogRef.current = catalog;
+    useEditorShortcuts(catalog, shortcuts, setSamplesOpen, setIdImportOpen);
 
     useEffect(() => {
         const onWheel = (e: WheelEvent) => {
@@ -673,232 +668,10 @@ function App() {
             });
         };
 
-        const onKeyDown = (e: KeyboardEvent) => {
-            if (e.altKey || document.querySelector("dialog[open]")) return;
-            const target = e.target as HTMLElement | null;
-            if (
-                target &&
-                (target.tagName === "INPUT" ||
-                    target.tagName === "TEXTAREA" ||
-                    target.tagName === "SELECT" ||
-                    target.isContentEditable)
-            )
-                return;
-
-            if (e.ctrlKey || e.metaKey) {
-                const lower = e.key.toLowerCase();
-                if (lower === "z") {
-                    e.preventDefault();
-                    if (e.shiftKey) editorStore.trigger.redo();
-                    else editorStore.trigger.undo();
-                } else if (lower === "y") {
-                    e.preventDefault();
-                    editorStore.trigger.redo();
-                } else if (lower === "k" && catalogRef.current.available) {
-                    e.preventDefault();
-                    setSamplesOpen(false);
-                    setIdImportOpen((open) => !open);
-                } else if (e.key === "Enter") {
-                    e.preventDefault();
-                    runSolver();
-                } else if (e.key === "0") {
-                    e.preventDefault();
-                    editorStore.trigger.resetView();
-                } else if (e.key === "=" || e.key === "+") {
-                    e.preventDefault();
-                    const v = editorStore.get().context.view;
-                    editorStore.trigger.setView({ view: { ...v, zoom: v.zoom * 1.25 } });
-                } else if (e.key === "-") {
-                    e.preventDefault();
-                    const v = editorStore.get().context.view;
-                    editorStore.trigger.setView({ view: { ...v, zoom: v.zoom / 1.25 } });
-                }
-                return;
-            }
-
-            const ctx = editorStore.get().context;
-            if (e.key === "Escape") {
-                if (ctx.busy || ctx.answer) {
-                    e.preventDefault();
-                    editorStore.trigger.resetSolve();
-                } else if (getActiveAreaCell(ctx)) {
-                    e.preventDefault();
-                    editorStore.trigger.selectAreaCell({ location: null });
-                } else if (ctx.settingsOpen) {
-                    e.preventDefault();
-                    editorStore.trigger.setSettingsOpen({ open: false });
-                } else {
-                    setSamplesOpen(false);
-                    setIdImportOpen(false);
-                }
-                return;
-            }
-
-            if (ctx.busy || ctx.answer) return;
-
-            if (
-                (e.key === "[" || e.key === "]") &&
-                (canCycleTool(ctx.tool) || ctx.tool === "area")
-            ) {
-                e.preventDefault();
-                editorStore.trigger.cycleVariant({ delta: e.key === "]" ? 1 : -1 });
-                return;
-            }
-
-            const lower = e.key.toLowerCase();
-            if (lower === "c") {
-                e.preventDefault();
-                editorStore.trigger.selectTool({ tool: "cell" });
-                return;
-            }
-            if (lower === "s") {
-                e.preventDefault();
-                editorStore.trigger.selectTool({ tool: "Separated" });
-                return;
-            }
-            if (lower === "j") {
-                e.preventDefault();
-                editorStore.trigger.selectTool({ tool: "Joined" });
-                return;
-            }
-            if (lower === "t") {
-                e.preventDefault();
-                editorStore.trigger.selectTool({
-                    tool: ctx.tool === "Twins" ? "AntiTwins" : "Twins",
-                });
-                return;
-            }
-            if (lower === "d") {
-                e.preventDefault();
-                editorStore.trigger.selectTool({ tool: "difference" });
-                return;
-            }
-            if (ctx.tool === "difference" && /^[0-9]$/.test(e.key)) {
-                e.preventDefault();
-                editorStore.trigger.setDifference({ value: Number(e.key) });
-                return;
-            }
-            if (lower === "i") {
-                e.preventDefault();
-                editorStore.trigger.selectTool({
-                    tool: ctx.tool === "Greater" ? "Less" : "Greater",
-                });
-                return;
-            }
-            if (lower === "w") {
-                e.preventDefault();
-                editorStore.trigger.selectTool({ tool: "watchtower" });
-                return;
-            }
-            if (ctx.tool === "watchtower" && /^[1-4]$/.test(e.key)) {
-                e.preventDefault();
-                editorStore.trigger.setTowerCount({ count: Number(e.key) });
-                return;
-            }
-            if (lower === "r") {
-                e.preventDefault();
-                if (isRose(ctx.tool)) {
-                    editorStore.trigger.cycleVariant({ delta: 1 });
-                } else {
-                    editorStore.trigger.selectTool({ tool: ctx.lastRose });
-                }
-                return;
-            }
-            if (lower === "g") {
-                e.preventDefault();
-                editorStore.trigger.selectTool({ tool: "compass" });
-                return;
-            }
-            if (lower === "p") {
-                e.preventDefault();
-                editorStore.trigger.selectTool({ tool: "palisade" });
-                return;
-            }
-            if (lower === "a") {
-                e.preventDefault();
-                editorStore.trigger.selectTool({ tool: "area" });
-                return;
-            }
-            if (lower === "b") {
-                e.preventDefault();
-                editorStore.trigger.selectTool({ tool: "piece" });
-                return;
-            }
-            if (lower === "e") {
-                e.preventDefault();
-                editorStore.trigger.selectTool({ tool: "erase" });
-                return;
-            }
-
-            if (ctx.tool !== "area") return;
-            if (/^[0-9]$/.test(e.key)) {
-                e.preventDefault();
-                editorStore.trigger.typeAreaDigit({ digit: e.key, now: performance.now() });
-                return;
-            }
-            if (e.key === "Backspace" || e.key === "Delete") {
-                if (getAreaTypingTarget(ctx)) {
-                    e.preventDefault();
-                    editorStore.trigger.backspaceArea({ key: e.key, now: performance.now() });
-                }
-                return;
-            }
-            const move = (
-                {
-                    ArrowUp: [0, -1],
-                    ArrowDown: [0, 1],
-                    ArrowLeft: [-1, 0],
-                    ArrowRight: [1, 0],
-                } as const
-            )[e.key];
-            if (move && getActiveAreaCell(ctx)) {
-                e.preventDefault();
-                editorStore.trigger.moveSelectedArea({ dx: move[0], dy: move[1] });
-            }
-        };
-
-        const onPaste = (e: ClipboardEvent) => {
-            if (document.querySelector("dialog[open]")) return;
-            const target = e.target as HTMLElement | null;
-            if (
-                target &&
-                (target.tagName === "INPUT" ||
-                    target.tagName === "TEXTAREA" ||
-                    target.tagName === "SELECT" ||
-                    target.isContentEditable)
-            )
-                return;
-            const text = e.clipboardData?.getData("text")?.trim();
-            if (!text) return;
-            if (text.startsWith("{")) {
-                e.preventDefault();
-                importDraftText(text, "剪貼簿");
-                return;
-            }
-            if (import.meta.env.DEV && catalogRef.current.available) {
-                const norm = normalizeQuery(text);
-                if (/^\d{5}$/.test(norm)) {
-                    const exact = findExactPublicIdMatches(catalogRef.current.entries, norm);
-                    if (exact.length === 1) {
-                        e.preventDefault();
-                        void importPuzzleEntry(exact[0]!);
-                    } else if (exact.length > 1) {
-                        e.preventDefault();
-                        setSamplesOpen(false);
-                        setIdImportOpen(true);
-                    }
-                }
-            }
-        };
-
         const el = canvas.current;
         el?.addEventListener("wheel", onWheel, { passive: false });
-        window.addEventListener("keydown", onKeyDown);
-        window.addEventListener("paste", onPaste);
         return () => {
             el?.removeEventListener("wheel", onWheel);
-            window.removeEventListener("keydown", onKeyDown);
-            window.removeEventListener("paste", onPaste);
         };
     }, []);
 
