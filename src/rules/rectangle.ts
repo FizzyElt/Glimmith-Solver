@@ -125,8 +125,9 @@ function rectangleRule(name: string, required: boolean) {
         name,
         "rules",
         Schema.Struct({ _tag: Schema.Literal(name) }),
-        (_, { board, claim }) => {
+        (_, { board, claim, addFact }) => {
             claim("rectangle-mode", name);
+            if (!required) addFact("NonRectangle", true);
             const accepts = (cells: readonly number[]) => box(cells, board.width).full === required;
             return {
                 ...(required ? { fallbackPlacements: () => rectanglePlacements(board) } : {}),

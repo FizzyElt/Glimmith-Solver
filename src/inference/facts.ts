@@ -18,6 +18,7 @@ export interface Facts {
     DistinctShapes: true;
     AdjacentDifferentShape: true;
     AdjacentDifferentArea: true;
+    NonRectangle: true;
     NoFourWayBorders: true;
     HasSameShapePair: true;
     HasInequality: true;
