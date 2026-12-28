@@ -21,6 +21,36 @@ test("watchtower counts distinct regions including diagonal contacts and remote 
     }
 });
 
+test("two cuts at a two-region tower force the other two edges to join", () => {
+    const p = decodePuzzle({
+        ...base,
+        board: { width: 4, height: 4 },
+        clues: [tower(2, [2, 2])],
+        givens: ["Right", "Down"].map((direction) => ({
+            cell: [1, 1],
+            direction,
+            state: "Separated",
+        })),
+    });
+    const state = p.initial.slice();
+    assert.ok(propagate(p, state));
+    for (const a of [6, 9]) {
+        const edge = p.edges.findIndex((e) => e.a === a && e.b === 10);
+        assert.equal(state[edge], Joined);
+    }
+});
+
+test("two-region towers at every interior vertex preserve all valid partitions", () => {
+    const squares = [0, 1, 3, 4].map((i) => [i, i + 1, i + 3, i + 4]);
+    const expected = [...solutions(decodePuzzle(base))].filter((labels) =>
+        squares.every((cells) => new Set(cells.map((i) => labels[i])).size === 2),
+    );
+    const clues = [1, 2].flatMap((y) => [1, 2].map((x) => tower(2, [x, y])));
+    const actual = [...solutions(decodePuzzle({ ...base, clues }))];
+    assert.ok(expected.length);
+    assert.deepEqual(actual.map((l) => l.join()).sort(), expected.map((l) => l.join()).sort());
+});
+
 test("outer edges and holes do not add regions", () => {
     const board = { width: 2, height: 2, mask: ["##", ".#"] };
     for (const [count, value] of [

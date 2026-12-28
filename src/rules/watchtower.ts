@@ -93,17 +93,28 @@ export const watchtower = definePlugin(
         const first = !clues.length;
         clues.push({ cells, count });
         towers.set(board, clues);
-        if (count === 2 && cells.length === 4) {
+        const twoRegionSquare = count === 2 && cells.length === 4;
+        let fullCoverage = false;
+        if (twoRegionSquare) {
             const squares = twoRegionSquares.get(board) ?? [];
             squares.push([cells[0]!, cells[1]!, cells[3]!, cells[2]!]);
             twoRegionSquares.set(board, squares);
+            fullCoverage = squares.length === (board.width - 1) * (board.height - 1);
         }
-        // A four-bit mask describes exactly which touching cells one region covers.
-        const patterns = partitions(cells.length, count).map((labels) => {
-            const groups = new Uint8Array(count);
-            for (const [i, label] of labels.entries()) groups[label] = groups[label]! | (1 << i);
-            return { labels, groups };
-        });
+        // In a full square, joining both diagonal pairs would force two disjoint
+        // paths to cross. With two regions the alternating pattern is impossible.
+        const patterns = partitions(cells.length, count)
+            .filter(
+                (labels) =>
+                    !(twoRegionSquare && labels[0] === labels[3] && labels[1] === labels[2]),
+            )
+            .map((labels) => {
+                // A four-bit mask describes which touching cells one region covers.
+                const groups = new Uint8Array(count);
+                for (const [i, label] of labels.entries())
+                    groups[label] = groups[label]! | (1 << i);
+                return { labels, groups };
+            });
         const pairs = cells.flatMap((a, i) =>
             cells.slice(i + 1).map((b, k) => ({
                 a,
@@ -114,6 +125,9 @@ export const watchtower = definePlugin(
             })),
         );
         return {
+            // With exactly two cuts at every interior vertex, a trial edge
+            // can force a chain of decisions across the board.
+            probeEdges: fullCoverage ? 192 : false,
             fallbackPlacements(facts, initialContext) {
                 const range = facts.AreaRange;
                 if (!first || !range || range.max > 7 || board.active.length > 64) return;
