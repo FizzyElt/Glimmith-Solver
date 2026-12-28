@@ -3,8 +3,9 @@ import { test } from "node:test";
 
 import sample from "../fixtures/compass.json" with { type: "json" };
 import { expandSide, fromJSON, resize } from "../src/editor/model.ts";
-import { decodePuzzle } from "../src/puzzle.ts";
+import { decodePuzzle, Joined, Separated } from "../src/puzzle.ts";
 import { solutions, solve } from "../src/solver.ts";
+import { validate } from "../src/validate.ts";
 
 const base = { version: 1, board: { width: 3, height: 3 }, clues: [], rules: [], givens: [] };
 const clue = (counts: unknown, cell = [1, 1]) => ({ _tag: "Compass", cell, counts });
@@ -70,4 +71,34 @@ test("rejects invalid directions, counts, locations and overlapping symbols", ()
     assert.throws(() =>
         decodePuzzle({ ...base, clues: [clue({}), { _tag: "Area", cell: [1, 1], size: 1 }] }),
     );
+});
+
+test("joint compass deductions preserve all small partitions, with and without Solitary", () => {
+    const partitions = [...solutions(decodePuzzle(base))];
+    const solitary = [{ _tag: "Solitary" }];
+    for (const [rules, clues] of [
+        [[], [clue({ Right: 2 }, [0, 0]), clue({ Right: 1 }, [1, 0])]],
+        [[], [clue({ Up: 2 }, [0, 2]), clue({ Up: 3 }, [2, 2])]],
+        [[], [clue({ Down: 2 }, [2, 0]), clue({ Down: 2 }, [2, 1])]],
+        [[], [clue({ Left: 2 }, [2, 1]), clue({ Left: 1 }, [1, 0])]],
+        [
+            solitary,
+            [clue({ Right: 2 }, [0, 0]), clue({ Right: 2 }, [0, 1]), clue({ Right: 2 }, [0, 2])],
+        ],
+        [solitary, [clue({}, [0, 1]), clue({ Right: 6 }, [0, 0]), clue({}, [0, 2])]],
+        [solitary, [clue({ Down: 1, Right: 1 }, [0, 0]), clue({ Up: 3 }, [2, 2])]],
+    ]) {
+        const p = decodePuzzle({ ...base, rules, clues });
+        const expected = partitions.filter((l) =>
+            validate(
+                p,
+                Uint8Array.from(p.edges, ({ a, b }) => (l[a] === l[b] ? Joined : Separated)),
+            ),
+        );
+        assert.ok(expected.length, JSON.stringify(clues));
+        assert.deepEqual(
+            [...solutions(p)].map((l) => l.join()).sort(),
+            expected.map((l) => l.join()).sort(),
+        );
+    }
 });

@@ -4,6 +4,7 @@
 
 | 推論方式 | 涉及規則 | 回歸盤面 |
 | --- | --- | --- |
+| [羅盤的方向計數與區域覆蓋](compass.md) | 羅盤、獨居、相同形狀 | [羅盤窮舉](../../tests/compass.test.ts)、[跨島覆蓋](../../tests/match.test.ts) |
 | [差值與面積候選集合](area-domains.md) | 差值、面積、面積範圍、不等號、差異化、非矩形、區域數 | [小盤面窮舉與三區測試](../../tests/difference.test.ts) |
 | [靜態推論與擴充方式](static-inference.md) | 相同、獨居、玫瑰窗、面積、拼塊、相異、混合、差異化、雙生、異生 | [14×12 相同與獨居](../../fixtures/match-solitary.json) |
 | [候選區域的相容性檢查](placement-support.md) | 面積、拼塊、混合、差異化、雙生、異生 | [10×10 面積與差異化](../../fixtures/area-differentiation.json)、[12×12 面積與形狀配對](../../fixtures/area-twins.json) |

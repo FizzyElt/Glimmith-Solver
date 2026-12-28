@@ -218,3 +218,14 @@ test("a partial search for copies cannot restrict the remaining areas", () => {
     assert.ok(!p.constraints.some((c) => c.placements));
     assert.ok(propagate(p, p.initial.slice().fill(Joined)));
 });
+
+test("closing a region during search rules out islands that cannot fit a copy", () => {
+    const p = decodePuzzle({
+        ...base,
+        board: { width: 9, height: 2, mask: ["##.######", "#........"] },
+    });
+    assert.ok(!p.constraints.some((c) => c.placements));
+    const state = p.initial.slice();
+    for (const [i, { a }] of p.edges.entries()) if (a === 0) state[i] = Joined;
+    assert.equal(propagate(p, state), false);
+});

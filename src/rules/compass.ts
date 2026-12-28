@@ -1,13 +1,18 @@
 import { Schema } from "effect";
 
+import type { KnownFacts } from "../inference/facts.ts";
+
 import { incidentEdges } from "../engine/geometry.ts";
 import { type Board, Joined, Separated, Unknown } from "../engine/model.ts";
 import { definePlugin, edgeFields } from "../engine/plugin.ts";
+import { localOptions } from "./area-options.ts";
+import { compassCover, minimumArea } from "./compass-cover.ts";
 
 const count = Schema.optionalKey(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)));
 const countsSchema = Schema.Struct({ Up: count, Right: count, Down: count, Left: count });
 export type CompassCounts = typeof countsSchema.Type;
 
+const compasses = new WeakMap<Board, Map<number, CompassCounts>>();
 const incidents = new WeakMap<Board, ReturnType<typeof incidentEdges>>();
 
 export const compass = definePlugin(
@@ -22,7 +27,10 @@ export const compass = definePlugin(
         const cell = y * board.width + x;
         if (x >= board.width || !board.active[cell]) throw new Error("Invalid Compass cell");
         claimSymbol(cell, "Compass");
-        if (!Object.keys(counts).length) return;
+        const clues = compasses.get(board) ?? new Map<number, CompassCounts>();
+        const first = !clues.size;
+        clues.set(cell, counts);
+        compasses.set(board, clues);
         const incident = incidents.get(board) ?? incidentEdges(board);
         incidents.set(board, incident);
 
@@ -37,15 +45,67 @@ export const compass = definePlugin(
             target: counts[key]!,
             includes: tests[key],
         }));
+        // A path between two cells must visit every intervening row and
+        // column. Two counts facing the same way must include that strip.
+        let excluded: number[] | undefined;
+        function incompatible(i: number) {
+            const dx = (i % board.width) - x;
+            const dy = Math.floor(i / board.width) - y;
+            const other = clues.get(i);
+            const fails = (n: number | undefined, m: number | undefined, distance: number) => {
+                if (n === undefined) return false;
+                if (distance > 0) return n < distance + (m ?? 0);
+                if (m === undefined) return false;
+                return distance === 0 ? n !== m : m < n - distance;
+            };
+            return (
+                fails(counts.Up, other?.Up, -dy) ||
+                fails(counts.Down, other?.Down, dy) ||
+                fails(counts.Left, other?.Left, -dx) ||
+                fails(counts.Right, other?.Right, dx)
+            );
+        }
         const matches = (cells: readonly number[]) =>
             limits.every(({ target, includes }) => cells.filter(includes).length === target);
+        let exactCover: boolean | undefined;
+        function exact(facts: KnownFacts) {
+            return (exactCover ??=
+                !!facts.OneSymbolPerRegion &&
+                facts.SymbolCount === clues.size &&
+                [...clues.values()].reduce((n, c) => n + minimumArea(c), 0) === facts.ActiveCells);
+        }
         return {
+            fallbackPlacements(facts) {
+                if (!first || !exact(facts)) return;
+                const pool = [];
+                for (const [i, c] of clues) {
+                    const size = minimumArea(c);
+                    if (size > 6) return;
+                    const options = localOptions(board).around(i, size);
+                    if (!options) return;
+                    pool.push(...options);
+                }
+                return pool;
+            },
             validate: ({ labels, regions }) => matches(regions[labels[cell]! - 1]!),
             acceptsPlacement: ({ cells }) => !cells.includes(cell) || matches(cells),
             propagate(ctx) {
+                if (
+                    first &&
+                    !ctx.candidates &&
+                    exact(ctx.facts) &&
+                    !compassCover(ctx, clues, incident)
+                )
+                    return false;
+                if (!limits.length || ctx.candidates) return true;
                 const { roots } = ctx.regions;
                 const root = roots[cell]!;
                 const forbidden = new Set<number>();
+                excluded ??= Array.from(roots.keys()).filter(
+                    (i) => board.active[i] && incompatible(i),
+                );
+                for (const i of excluded) forbidden.add(roots[i]!);
+                if (forbidden.has(root)) return false;
                 const unmet: typeof limits = [];
                 for (const { target, includes } of limits) {
                     const totals = new Map<number, number>();
@@ -109,7 +169,7 @@ export const compass = definePlugin(
                     if (ctx.edge(edge) !== Unknown || (roots[a] === root) === (roots[b] === root))
                         continue;
                     yield {
-                        branches: ([Separated, Joined] as const).map((value) => ({
+                        branches: ([Joined, Separated] as const).map((value) => ({
                             assignments: [{ edge, value }],
                         })),
                     };

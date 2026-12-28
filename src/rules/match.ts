@@ -5,6 +5,8 @@ import { shapeKey } from "../shapes.ts";
 import { localOptions } from "./area-options.ts";
 import { closedRegions } from "./closed-regions.ts";
 import { inferMatchPlacements } from "./match-placements.ts";
+import { compatiblePlacement, forceCommonEdges } from "./placement-branch.ts";
+import { placementsByCell } from "./placement-cover.ts";
 import { propagateBounds } from "./region-size.ts";
 import { copies } from "./shape-pair.ts";
 
@@ -50,13 +52,23 @@ export const match = definePlugin(
             propagate(ctx) {
                 let size = ctx.facts.FixedArea;
                 let key = ctx.facts.FixedShape;
+                let seed: number[] | undefined;
                 for (const cells of closedRegions(ctx).values()) {
                     const k = shapeKey(cells, board.width);
                     if ((key && key !== k) || (size && size !== cells.length)) return false;
                     key = k;
                     size = cells.length;
+                    seed ??= cells;
                 }
                 if (size && (count % size || !propagateBounds(ctx, size, size))) return false;
+                // A closed region fixes the shape even when no pool was available at decode time.
+                if (!ctx.candidates && seed && 8 * count * seed.length <= 250_000) {
+                    const placements = copies(board, seed).filter((p) =>
+                        compatiblePlacement(ctx, p),
+                    );
+                    const byCell = placementsByCell(board, placements);
+                    return board.active.every((on, i) => !on || forceCommonEdges(ctx, byCell[i]!));
+                }
                 if (ctx.candidates) {
                     // A single shape must have surviving placements covering every active cell.
                     const coverage = new Map<string, Set<number>>();
