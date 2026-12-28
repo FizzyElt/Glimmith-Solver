@@ -229,3 +229,36 @@ test("closing a region during search rules out islands that cannot fit a copy", 
     for (const [i, { a }] of p.edges.entries()) if (a === 0) state[i] = Joined;
     assert.equal(propagate(p, state), false);
 });
+
+test("0970 rules out five large copies and has one tiling by 23 pentominoes", () => {
+    const p = decodePuzzle({
+        ...base,
+        board: {
+            width: 16,
+            height: 13,
+            mask: [
+                "........#.......",
+                ".....#.##.##....",
+                ".....##.#####.#.",
+                "....############",
+                "...###########..",
+                "...############.",
+                "..#############.",
+                "############.#..",
+                ".############...",
+                ".#.#########....",
+                "..########......",
+                "..#..######.....",
+                ".....#..##......",
+            ],
+        },
+        rules: [{ _tag: "LoopPattern" }, match],
+        givens: [{ cell: [7, 7], direction: "Right", state: "Separated" }],
+    });
+    const pool = p.constraints.find((c) => c.placements)?.placements;
+    assert.ok(pool?.length);
+    assert.ok(pool.every((p) => p.cells.length === 5));
+    const result = solve(p);
+    assert.equal(result.status, "unique");
+    assert.equal(Math.max(...result.labels), 23);
+});

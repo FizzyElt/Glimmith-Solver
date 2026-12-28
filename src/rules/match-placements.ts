@@ -29,6 +29,8 @@ export function inferMatchPlacements(ctx: SolverContext) {
         links[b]!.push(a);
     }
 
+    const groups = active.map((): number[] => []);
+    for (const i of cells) groups[roots[i]!]!.push(i);
     function findCopies() {
         const copies: Copy[] = [];
         for (const target of cells)
@@ -150,6 +152,83 @@ export function inferMatchPlacements(ctx: SolverContext) {
             selected[i] = false;
         }
     }
+    // For a few large regions, choose where the copies go while growing the
+    // shape. The identity represents the original region in every branch.
+    function tile(size: number, needed: number, options: Copy[]) {
+        const id = Int32Array.from(active, (_, i) => i);
+        const maps: Copy[] = [{ to: id, from: id, capacity: size }];
+
+        function visit(required: number[], options: Copy[]) {
+            budget -= cells.length + options.length;
+            if (budget < 0) return;
+            // Every joined group touched by any image must also be included
+            // in that image. Pull it back into the shared source region.
+            const used = new Uint8Array(active.length);
+            const chosen = new Set(required);
+            for (const i of chosen) {
+                if (chosen.size > size) return;
+                for (const { to, from } of maps) {
+                    const j = to[i]!;
+                    if (j < 0 || used[j] || cuts[j]!.some((k) => chosen.has(from[k]!))) return;
+                    used[j] = 1;
+                    for (const k of groups[roots[j]!]!) {
+                        if (from[k] === -1) return;
+                        chosen.add(from[k]!);
+                    }
+                }
+            }
+            const region = [...chosen];
+            // A path from the root must remain possible in every copy.
+            const domain = new Set([root]);
+            for (const i of domain)
+                for (const j of neighbors[i]!) {
+                    if (domain.has(j)) continue;
+                    if (
+                        maps.every(
+                            ({ to }) =>
+                                neighbors[to[i]!]!.includes(to[j]!) &&
+                                (chosen.has(j) || !used[to[j]!]),
+                        )
+                    )
+                        domain.add(j);
+                }
+            if (domain.size < size || region.some((i) => !domain.has(i))) return;
+            if (maps.length === needed + 1 && region.length === size) {
+                record(region, maps.slice(1));
+                return;
+            }
+            const available =
+                maps.length > needed
+                    ? []
+                    : options.filter(({ to }) => region.every((i) => to[i]! >= 0 && !used[to[i]!]));
+            if (available.length + maps.length <= needed) return;
+            // Branch on the least supported uncovered cell. Its preimage
+            // must be in the source, via either an existing or a new map.
+            let best: Copy[] | undefined;
+            let target = -1;
+            for (const j of cells) {
+                if (used[j]) continue;
+                const choices = maps.filter((m) => domain.has(m.from[j]!));
+                for (const m of available) {
+                    if (best && choices.length >= best.length) break;
+                    if (domain.has(m.from[j]!)) choices.push(m);
+                }
+                if (!choices.length) return;
+                if (!best || choices.length < best.length) {
+                    best = choices;
+                    target = j;
+                }
+            }
+            for (const m of best!) {
+                const add = !maps.includes(m);
+                if (add) maps.push(m);
+                visit([...region, m.from[target]!], available);
+                if (add) maps.pop();
+                if (budget < 0) return;
+            }
+        }
+        visit(seed, options);
+    }
     for (let size = largest; size <= cells.length; size++) {
         if (cells.length % size || (ctx.facts.FixedArea && ctx.facts.FixedArea !== size)) continue;
         const needed = cells.length / size - 1;
@@ -160,7 +239,9 @@ export function inferMatchPlacements(ctx: SolverContext) {
             break;
         }
         const options = copies.filter((c) => c.capacity >= size);
-        if (options.length >= needed) grow(0, options, size, needed);
+        if (options.length < needed) continue;
+        if (needed <= 4) tile(size, needed, options);
+        else grow(0, options, size, needed);
         // A partial pool cannot safely eliminate any solution.
         if (budget < 0) return;
     }
