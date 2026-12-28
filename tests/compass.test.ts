@@ -87,6 +87,9 @@ test("joint compass deductions preserve all small partitions, with and without S
         ],
         [solitary, [clue({}, [0, 1]), clue({ Right: 6 }, [0, 0]), clue({}, [0, 2])]],
         [solitary, [clue({ Down: 1, Right: 1 }, [0, 0]), clue({ Up: 3 }, [2, 2])]],
+        [[], [clue({ Down: 4 }, [1, 0]), clue({ Down: 0 }, [1, 1])]],
+        [solitary, [clue({ Right: 1 }, [0, 0]), clue({ Up: 1 }, [2, 1]), clue({}, [0, 2])]],
+        [solitary, [clue({ Up: 2 }, [0, 1]), clue({ Up: 1 }, [2, 1]), clue({}, [1, 2])]],
     ]) {
         const p = decodePuzzle({ ...base, rules, clues });
         const expected = partitions.filter((l) =>

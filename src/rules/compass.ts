@@ -14,6 +14,62 @@ export type CompassCounts = typeof countsSchema.Type;
 
 const compasses = new WeakMap<Board, Map<number, CompassCounts>>();
 const incidents = new WeakMap<Board, ReturnType<typeof incidentEdges>>();
+const axisCounts = new WeakMap<
+    Board,
+    {
+        rows: Int32Array;
+        cols: Int32Array;
+        prefixRow: Int32Array;
+        prefixCol: Int32Array;
+        total: number;
+    }
+>();
+
+function boardAxisCounts(board: Board) {
+    let info = axisCounts.get(board);
+    if (info) return info;
+    const rows = new Int32Array(board.height);
+    const cols = new Int32Array(board.width);
+    let total = 0;
+    for (let y = 0; y < board.height; y++) {
+        for (let x = 0; x < board.width; x++) {
+            if (!board.active[y * board.width + x]) continue;
+            rows[y]!++;
+            cols[x]!++;
+            total++;
+        }
+    }
+    const prefixRow = new Int32Array(board.height + 1);
+    for (let y = 0; y < board.height; y++) prefixRow[y + 1] = prefixRow[y]! + rows[y]!;
+    const prefixCol = new Int32Array(board.width + 1);
+    for (let x = 0; x < board.width; x++) prefixCol[x + 1] = prefixCol[x]! + cols[x]!;
+    info = { rows, cols, prefixRow, prefixCol, total };
+    axisCounts.set(board, info);
+    return info;
+}
+
+function maximumArea(board: Board, cell: number, c: CompassCounts) {
+    const { rows, cols, prefixRow, prefixCol, total } = boardAxisCounts(board);
+    const x = cell % board.width,
+        y = Math.floor(cell / board.width);
+    const maxV =
+        (c.Up ?? prefixRow[y]!) + rows[y]! + (c.Down ?? total - prefixRow[y + 1]!);
+    const maxH =
+        (c.Left ?? prefixCol[x]!) + cols[x]! + (c.Right ?? total - prefixCol[x + 1]!);
+    return Math.min(maxV, maxH);
+}
+
+interface CompassEntry {
+    readonly cell: number;
+    readonly x: number;
+    readonly y: number;
+    readonly counts: CompassCounts;
+    readonly limits: readonly { key: keyof CompassCounts; target: number; includes: (i: number) => boolean }[];
+    excluded?: number[];
+    fails: number;
+}
+
+const compassEntries = new WeakMap<Board, CompassEntry[]>();
 
 export const compass = definePlugin(
     "Compass",
@@ -42,29 +98,14 @@ export const compass = definePlugin(
             Right: (i: number) => i % board.width > x,
         };
         const limits = (Object.keys(counts) as (keyof CompassCounts)[]).map((key) => ({
+            key,
             target: counts[key]!,
             includes: tests[key],
         }));
-        // A path between two cells must visit every intervening row and
-        // column. Two counts facing the same way must include that strip.
-        let excluded: number[] | undefined;
-        function incompatible(i: number) {
-            const dx = (i % board.width) - x;
-            const dy = Math.floor(i / board.width) - y;
-            const other = clues.get(i);
-            const fails = (n: number | undefined, m: number | undefined, distance: number) => {
-                if (n === undefined) return false;
-                if (distance > 0) return n < distance + (m ?? 0);
-                if (m === undefined) return false;
-                return distance === 0 ? n !== m : m < n - distance;
-            };
-            return (
-                fails(counts.Up, other?.Up, -dy) ||
-                fails(counts.Down, other?.Down, dy) ||
-                fails(counts.Left, other?.Left, -dx) ||
-                fails(counts.Right, other?.Right, dx)
-            );
-        }
+        const entries = compassEntries.get(board) ?? [];
+        entries.push({ cell, x, y, counts, limits, fails: 0 });
+        compassEntries.set(board, entries);
+
         const matches = (cells: readonly number[]) =>
             limits.every(({ target, includes }) => cells.filter(includes).length === target);
         let exactCover: boolean | undefined;
@@ -74,6 +115,69 @@ export const compass = definePlugin(
                 facts.SymbolCount === clues.size &&
                 [...clues.values()].reduce((n, c) => n + minimumArea(c), 0) === facts.ActiveCells);
         }
+
+        const axes = boardAxisCounts(board);
+        function computeExcluded(entry: CompassEntry) {
+            const { x: cx, y: cy, counts: c } = entry;
+            const minSelf = minimumArea(c);
+            const maxSelf = maximumArea(board, entry.cell, c);
+            const fails = (
+                n: number | undefined,
+                m: number | undefined,
+                distance: number,
+                stripMax: number,
+            ) => {
+                if (n === undefined) return false;
+                if (distance > 0) {
+                    if (n < distance + (m ?? 0)) return true;
+                    return m !== undefined && n - m > stripMax;
+                }
+                if (m === undefined) return false;
+                return distance === 0 ? n !== m : m < n - distance;
+            };
+            const list: number[] = [];
+            for (let i = 0; i < board.active.length; i++) {
+                if (!board.active[i]) continue;
+                const ox = i % board.width,
+                    oy = Math.floor(i / board.width);
+                const dx = ox - cx,
+                    dy = oy - cy;
+                const other = clues.get(i);
+                const stripUp = dy < 0 ? axes.prefixRow[cy]! - axes.prefixRow[oy]! : 0;
+                const stripDown = dy > 0 ? axes.prefixRow[oy + 1]! - axes.prefixRow[cy + 1]! : 0;
+                const stripLeft = dx < 0 ? axes.prefixCol[cx]! - axes.prefixCol[ox]! : 0;
+                const stripRight = dx > 0 ? axes.prefixCol[ox + 1]! - axes.prefixCol[cx + 1]! : 0;
+                if (
+                    fails(c.Up, other?.Up, -dy, stripUp) ||
+                    fails(c.Down, other?.Down, dy, stripDown) ||
+                    fails(c.Left, other?.Left, -dx, stripLeft) ||
+                    fails(c.Right, other?.Right, dx, stripRight)
+                ) {
+                    list.push(i);
+                    continue;
+                }
+                if (!other) continue;
+                const maxBoth = Math.min(maxSelf, maximumArea(board, i, other));
+                if (
+                    minSelf > maxBoth ||
+                    minimumArea(other) > maxBoth ||
+                    (dy < 0 && (c.Down ?? 0) + (other.Up ?? 0) - dy + 1 > maxBoth) ||
+                    (dy > 0 && (c.Up ?? 0) + (other.Down ?? 0) + dy + 1 > maxBoth) ||
+                    (dx < 0 && (c.Right ?? 0) + (other.Left ?? 0) - dx + 1 > maxBoth) ||
+                    (dx > 0 && (c.Left ?? 0) + (other.Right ?? 0) + dx + 1 > maxBoth)
+                )
+                    list.push(i);
+            }
+            return list;
+        }
+
+        let entryByCell: Map<number, CompassEntry> | undefined;
+        const recordFail = (c: number) => {
+            entryByCell ??= new Map(entries.map((e) => [e.cell, e]));
+            const e = entryByCell.get(c);
+            if (e) e.fails++;
+        };
+
         return {
             fallbackPlacements(facts) {
                 if (!first || !exact(facts)) return;
@@ -90,84 +194,231 @@ export const compass = definePlugin(
             validate: ({ labels, regions }) => matches(regions[labels[cell]! - 1]!),
             acceptsPlacement: ({ cells }) => !cells.includes(cell) || matches(cells),
             propagate(ctx) {
-                if (
-                    first &&
-                    !ctx.candidates &&
-                    exact(ctx.facts) &&
-                    !compassCover(ctx, clues, incident)
-                )
-                    return false;
-                if (!limits.length || ctx.candidates) return true;
-                const { roots } = ctx.regions;
-                const root = roots[cell]!;
-                const forbidden = new Set<number>();
-                excluded ??= Array.from(roots.keys()).filter(
-                    (i) => board.active[i] && incompatible(i),
-                );
-                for (const i of excluded) forbidden.add(roots[i]!);
-                if (forbidden.has(root)) return false;
-                const unmet: typeof limits = [];
-                for (const { target, includes } of limits) {
-                    const totals = new Map<number, number>();
-                    for (let i = 0; i < roots.length; i++) {
-                        if (!board.active[i] || !includes(i)) continue;
-                        const r = roots[i]!;
-                        totals.set(r, (totals.get(r) ?? 0) + 1);
+                if (!first || ctx.candidates) return true;
+                const before = ctx.revision;
+                const { roots, sizes } = ctx.regions;
+                const N = roots.length;
+                const members = new Map<number, number[]>();
+                const minX = new Int32Array(N).fill(board.width);
+                const maxX = new Int32Array(N).fill(-1);
+                const minY = new Int32Array(N).fill(board.height);
+                const maxY = new Int32Array(N).fill(-1);
+                for (let i = 0; i < N; i++) {
+                    if (!board.active[i]) continue;
+                    const r = roots[i]!;
+                    let list = members.get(r);
+                    if (!list) {
+                        list = [];
+                        members.set(r, list);
                     }
-                    const remaining = target - (totals.get(root) ?? 0);
-                    if (remaining < 0) return false;
-                    if (remaining > 0) unmet.push({ target, includes });
-                    for (const [r, n] of totals) if (r !== root && n > remaining) forbidden.add(r);
+                    list.push(i);
+                    const ix = i % board.width,
+                        iy = Math.floor(i / board.width);
+                    if (ix < minX[r]!) minX[r] = ix;
+                    if (ix > maxX[r]!) maxX[r] = ix;
+                    if (iy < minY[r]!) minY[r] = iy;
+                    if (iy > maxY[r]!) maxY[r] = iy;
                 }
-                const exits = new Map<number, number>();
+
+                const exitsByRoot = new Map<number, Map<number, number>>();
+                const sepByRoot = new Map<number, Set<number>>();
                 for (const [i, { a, b }] of board.edges.entries()) {
-                    if ((roots[a] === root) === (roots[b] === root)) continue;
-                    const other = roots[a] === root ? roots[b]! : roots[a]!;
-                    if (ctx.edge(i) === Separated) forbidden.add(other);
-                    else exits.set(other, i);
+                    const ra = roots[a]!,
+                        rb = roots[b]!;
+                    if (ra === rb) continue;
+                    if (ctx.edge(i) === Separated) {
+                        let sa = sepByRoot.get(ra);
+                        if (!sa) sepByRoot.set(ra, (sa = new Set()));
+                        sa.add(rb);
+                        let sb = sepByRoot.get(rb);
+                        if (!sb) sepByRoot.set(rb, (sb = new Set()));
+                        sb.add(ra);
+                    } else {
+                        let ea = exitsByRoot.get(ra);
+                        if (!ea) exitsByRoot.set(ra, (ea = new Map()));
+                        ea.set(rb, i);
+                        let eb = exitsByRoot.get(rb);
+                        if (!eb) exitsByRoot.set(rb, (eb = new Map()));
+                        eb.set(ra, i);
+                    }
                 }
-                for (const [r, i] of exits) {
-                    if (!forbidden.has(r)) continue;
-                    if (!ctx.separate(i)) return false;
-                    exits.delete(r);
-                }
-                if (!unmet.length) return true;
-                // An adjacent component is mandatory if omitting it cuts off too many cells.
-                function reachable(skip?: number) {
-                    const seen = new Uint8Array(roots.length);
-                    seen[cell] = 1;
-                    const queue = [cell];
-                    for (const a of queue) {
-                        for (const edge of incident[a]!) {
-                            const e = board.edges[edge]!;
-                            const b = e.a === a ? e.b : e.a;
-                            if (
-                                seen[b] ||
-                                roots[b] === skip ||
-                                forbidden.has(roots[b]!) ||
-                                ctx.edge(edge) === Separated
-                            )
-                                continue;
-                            seen[b] = 1;
-                            queue.push(b);
+
+                const countInDir = (r: number, key: keyof CompassCounts, cx: number, cy: number) => {
+                    if (key === "Up") {
+                        if (minY[r]! >= cy) return 0;
+                        if (maxY[r]! < cy) return sizes[r]!;
+                        let n = 0;
+                        for (const i of members.get(r)!) if (i < cy * board.width) n++;
+                        return n;
+                    }
+                    if (key === "Down") {
+                        if (maxY[r]! <= cy) return 0;
+                        if (minY[r]! > cy) return sizes[r]!;
+                        let n = 0;
+                        for (const i of members.get(r)!) if (i >= (cy + 1) * board.width) n++;
+                        return n;
+                    }
+                    if (key === "Left") {
+                        if (minX[r]! >= cx) return 0;
+                        if (maxX[r]! < cx) return sizes[r]!;
+                        let n = 0;
+                        for (const i of members.get(r)!) if (i % board.width < cx) n++;
+                        return n;
+                    }
+                    if (maxX[r]! <= cx) return 0;
+                    if (minX[r]! > cx) return sizes[r]!;
+                    let n = 0;
+                    for (const i of members.get(r)!) if (i % board.width > cx) n++;
+                    return n;
+                };
+
+                const activeRoots = [...members.keys()];
+                const seen = new Uint8Array(N);
+                const forbiddenMark = new Int32Array(N);
+                let stamp = 0;
+
+                for (const entry of entries) {
+                    if (!entry.limits.length) continue;
+                    const root = roots[entry.cell]!;
+                    stamp++;
+                    entry.excluded ??= computeExcluded(entry);
+                    for (const i of entry.excluded) forbiddenMark[roots[i]!] = stamp;
+                    if (forbiddenMark[root] === stamp) {
+                        entry.fails++;
+                        return false;
+                    }
+                    const seps = sepByRoot.get(root);
+                    if (seps) for (const r of seps) forbiddenMark[r] = stamp;
+
+                    const unmet: typeof entry.limits[number][] = [];
+                    for (const lim of entry.limits) {
+                        const own = countInDir(root, lim.key, entry.x, entry.y);
+                        const remaining = lim.target - own;
+                        if (remaining < 0) {
+                            entry.fails++;
+                            return false;
+                        }
+                        if (remaining > 0) unmet.push(lim);
+                        for (const r of activeRoots) {
+                            if (r === root || forbiddenMark[r] === stamp) continue;
+                            if (countInDir(r, lim.key, entry.x, entry.y) > remaining)
+                                forbiddenMark[r] = stamp;
                         }
                     }
-                    return unmet.every(
-                        ({ includes, target }) => queue.filter(includes).length >= target,
-                    );
+
+                    const exits = exitsByRoot.get(root);
+                    if (exits) {
+                        for (const [r, i] of exits) {
+                            if (forbiddenMark[r] !== stamp) continue;
+                            if (!ctx.separate(i)) {
+                                entry.fails++;
+                                return false;
+                            }
+                        }
+                    }
+                    if (!unmet.length) continue;
+
+                    const reachable = (skip = -1) => {
+                        seen.fill(0);
+                        seen[entry.cell] = 1;
+                        const queue = [entry.cell];
+                        for (const a of queue) {
+                            for (const edge of incident[a]!) {
+                                const e = board.edges[edge]!;
+                                const b = e.a === a ? e.b : e.a;
+                                const rb = roots[b]!;
+                                if (
+                                    seen[b] ||
+                                    rb === skip ||
+                                    forbiddenMark[rb] === stamp ||
+                                    ctx.edge(edge) === Separated
+                                )
+                                    continue;
+                                seen[b] = 1;
+                                queue.push(b);
+                            }
+                        }
+                        return unmet.every(
+                            ({ includes, target }) => queue.filter(includes).length >= target,
+                        );
+                    };
+                    if (!reachable()) {
+                        entry.fails++;
+                        return false;
+                    }
+                    if (exits) {
+                        for (const [r, i] of exits) {
+                            if (forbiddenMark[r] === stamp || ctx.edge(i) !== Unknown) continue;
+                            if (!reachable(r)) {
+                                if (!ctx.join(i)) {
+                                    entry.fails++;
+                                    return false;
+                                }
+                                return true;
+                            }
+                        }
+                    }
                 }
-                if (!reachable()) return false;
-                for (const [r, i] of exits) if (!reachable(r) && !ctx.join(i)) return false;
+                if (
+                    ctx.revision === before &&
+                    ctx.facts.OneSymbolPerRegion &&
+                    ctx.facts.SymbolCount === clues.size &&
+                    !compassCover(ctx, clues, incident, exact(ctx.facts), recordFail)
+                )
+                    return false;
                 return true;
             },
             *suggest(ctx) {
+                if (!first) return;
                 const { roots } = ctx.regions;
-                const root = roots[cell]!;
-                const cells = Array.from(roots.keys()).filter((i) => roots[i] === root);
-                if (matches(cells)) return;
+                const members = new Map<number, number[]>();
+                for (let i = 0; i < board.active.length; i++) {
+                    if (!board.active[i]) continue;
+                    const r = roots[i]!;
+                    let list = members.get(r);
+                    if (!list) {
+                        list = [];
+                        members.set(r, list);
+                    }
+                    list.push(i);
+                }
+                const exitsByRoot = new Map<number, number[]>();
                 for (const [edge, { a, b }] of board.edges.entries()) {
-                    if (ctx.edge(edge) !== Unknown || (roots[a] === root) === (roots[b] === root))
-                        continue;
+                    if (ctx.edge(edge) !== Unknown) continue;
+                    const ra = roots[a]!,
+                        rb = roots[b]!;
+                    if (ra === rb) continue;
+                    for (const r of [ra, rb]) {
+                        let list = exitsByRoot.get(r);
+                        if (!list) {
+                            list = [];
+                            exitsByRoot.set(r, list);
+                        }
+                        list.push(edge);
+                    }
+                }
+                let bestExits: number[] | undefined;
+                let bestScore = Infinity;
+                for (const entry of entries) {
+                    if (!entry.limits.length) continue;
+                    const r = roots[entry.cell]!;
+                    const cells = members.get(r)!;
+                    let unmet = 0;
+                    for (const { target, includes } of entry.limits) {
+                        const need = target - cells.filter(includes).length;
+                        if (need > 0) unmet += need;
+                    }
+                    if (!unmet) continue;
+                    const exits = exitsByRoot.get(r);
+                    if (!exits?.length) continue;
+                    const score = exits.length / (entry.fails + 1);
+                    if (score < bestScore) {
+                        bestScore = score;
+                        bestExits = exits;
+                    }
+                }
+                if (!bestExits) return;
+                for (const edge of bestExits) {
                     yield {
                         branches: ([Joined, Separated] as const).map((value) => ({
                             assignments: [{ edge, value }],

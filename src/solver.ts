@@ -1,32 +1,68 @@
 import type { Puzzle } from "./engine/model.ts";
 
-import { selectBranches } from "./engine/branches.ts";
-import { Unknown } from "./engine/model.ts";
+import { growthEdge, selectBranches } from "./engine/branches.ts";
+import { Joined, Separated, Unknown } from "./engine/model.ts";
 import { probeEdges } from "./engine/probe.ts";
 import { propagateState } from "./propagate.ts";
 import { validate } from "./validate.ts";
 
+type Search = { stack: Uint8Array[]; grow: boolean; limit: number; remaining: number };
+
 export function* solutions(p: Puzzle): Generator<number[]> {
-    const stack: Uint8Array[] = [p.initial.slice()];
-    const probe = p.constraints.some((c) => c.probeEdges);
-    while (stack.length) {
+    const limit = p.constraints.reduce(
+        (max, c) => Math.max(max, c.probeEdges === true ? 96 : c.probeEdges || 0),
+        0,
+    );
+    const start = (grow: boolean, limit: number): Search => ({
+        stack: [p.initial.slice()],
+        grow,
+        limit,
+        remaining: 512,
+    });
+    // Each stack enumerates the whole puzzle in a different order. Switch only
+    // before the first answer, then finish that stack to avoid duplicate answers.
+    const searches = [start(false, limit)];
+    if (!p.constraints.some((c) => c.placements)) {
+        if (!limit) searches.push(start(true, 0));
+        if (limit < 192 && p.initial.filter((e) => e === Unknown).length > limit)
+            searches.push(start(false, 192));
+    }
+    let search = searches[0]!;
+    while (search.stack.length) {
+        if (search.remaining <= 0 && searches.length > 1) {
+            search.remaining = 512;
+            search = searches[(searches.indexOf(search) + 1) % searches.length]!;
+        }
+        const { stack } = search;
+        search.remaining--;
         const state = stack.pop()!;
         const ctx = propagateState(p, state);
         if (!ctx) continue;
         const edge = state.indexOf(Unknown);
         if (edge === -1) {
             const labels = validate(p, state);
-            if (labels) yield labels;
+            if (labels) {
+                searches.length = 0;
+                yield labels;
+            }
+            continue;
+        }
+        if (search.grow) {
+            const i = growthEdge(ctx, edge);
+            const cut = state.slice();
+            cut[i] = Separated;
+            state[i] = Joined;
+            stack.push(cut, state);
             continue;
         }
         const branches = selectBranches(ctx, p.constraints, edge);
         if (
-            probe &&
+            search.limit &&
             !ctx.candidates &&
             branches.length === 2 &&
             branches.every((b) => b.assignments.length === 1)
         ) {
-            const children = probeEdges(p, state);
+            const children = probeEdges(p, state, search.limit, search);
             if (children) {
                 stack.push(...children);
                 continue;

@@ -4,7 +4,9 @@ import type { SolverContext } from "../engine/context.ts";
 
 import { Separated, Unknown } from "../engine/model.ts";
 import { type Compiler, definePlugin, positive, edgeFields } from "../engine/plugin.ts";
+import { constrainCapacity } from "./area-capacity.ts";
 import { localOptions, numberedSize } from "./area-options.ts";
+import { largeRegionCover } from "./large-region-cover.ts";
 import { twoAreaPlacements } from "./two-area-placements.ts";
 import { towerSquares } from "./watchtower.ts";
 
@@ -33,7 +35,9 @@ export const area = definePlugin(
         const count = board.active.filter(Boolean).length;
 
         return {
-            fallbackPlacements: () => twoAreaPlacements(board, numbers, towerSquares(board)),
+            fallbackPlacements: (facts) =>
+                largeRegionCover(board, numbers, facts) ??
+                twoAreaPlacements(board, numbers, towerSquares(board)),
             *suggest(ctx) {
                 if (!local.pieces.size) yield* local.suggest(ctx);
             },
@@ -57,6 +61,9 @@ export const area = definePlugin(
                 }
                 // At equality there is exactly one region per distinct value and no spare cells.
                 if (total === count) return propagateExact(ctx, required, targets);
+                const before = ctx.revision;
+                if (targets.some((n) => n >= 9) && !constrainCapacity(ctx, required)) return false;
+                if (ctx.revision !== before) return true;
                 const exits = new Map<number, number[]>();
                 for (const [i, { a, b }] of board.edges.entries()) {
                     const u = roots[a]!,

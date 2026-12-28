@@ -3,16 +3,14 @@ import type { Compiler } from "../engine/plugin.ts";
 
 import { cellNeighbors } from "../engine/geometry.ts";
 import { type Board, Separated, Unknown } from "../engine/model.ts";
-import { areaAt } from "./area.ts";
+import { localOptions } from "./area-options.ts";
 import { fenceRelations } from "./palisade.ts";
 
 // With two regions every cut flips sides. A signed component ID encodes
 // relative sides even for groups not yet connected to either anchor.
 export function twoRegions(ctx: SolverContext, compiler: Compiler, pairs: number[][]) {
-    const a = pairs[0]![0]!,
-        b = pairs[0]![1]!;
-    const areaA = areaAt(compiler, a),
-        areaB = areaAt(compiler, b);
+    const numbers = localOptions(compiler.board).numbers;
+    const number = numbers.entries().next().value;
     const { neighbors, faces } = geometry(compiler.board);
     // Each full 2x2 square, like the rim, borders a face of the grid.
     // Alternating regions around a face cannot both stay connected.
@@ -33,6 +31,16 @@ export function twoRegions(ctx: SolverContext, compiler: Compiler, pairs: number
         links[v]!.push(sign * (u + 1));
     }
     for (const pair of pairs) relate(pair[0]!, pair[1]!);
+    // Every size must be the first area or its complement. Equal numbers
+    // fix a side only when the regions have different sizes.
+    if (number) {
+        const [anchor, target] = number;
+        const other = ctx.facts.ActiveCells! - target;
+        for (const [cell,n] of numbers) {
+            if (n !== target && n !== other) return false;
+            if (cell !== anchor && target !== other) relate(anchor,cell,n===target);
+        }
+    }
     for (const { a, b, same } of fenceRelations(compiler.board)) relate(a, b, same);
     for (const [i, e] of ctx.board.edges.entries()) if (ctx.edge(i) === Separated) relate(e.a, e.b);
 
@@ -59,10 +67,8 @@ export function twoRegions(ctx: SolverContext, compiler: Compiler, pairs: number
         groups.push({ id: u + 1, nodes, positive, negative });
     }
 
-    if (areaA !== undefined || areaB !== undefined) {
-        const total = ctx.board.active.filter(Boolean).length;
-        const target = areaA ?? total - areaB!;
-        if (areaB !== undefined && target + areaB !== total) return false;
+    if (number || ctx.facts.FixedArea) {
+        const [a, target] = number ?? [pairs[0]![0]!, ctx.facts.FixedArea!];
         const side = color[roots[a]!]!;
         // Each free group contributes either its positive or its negative
         // cells to A. Its orientation is forced if only one fits the target.

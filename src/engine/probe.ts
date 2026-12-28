@@ -3,15 +3,16 @@ import { Joined, Separated, Unknown, type Puzzle } from "./model.ts";
 
 // One level of lookahead. Only a contradiction can discard a child;
 // the impact score changes search order, never the solution set.
-export function probeEdges(p: Puzzle, state: Uint8Array) {
+export function probeEdges(
+    p: Puzzle,
+    state: Uint8Array,
+    limit = 96,
+    budget?: { remaining: number },
+) {
     const remaining = state.reduce((n, v) => n + Number(v === Unknown), 0);
-    // Bound the number of trial propagations at any one node.
-    const limit = p.constraints.reduce(
-        (max, c) => (typeof c.probeEdges === "number" ? Math.max(max, c.probeEdges) : max),
-        96,
-    );
     if (remaining > limit) return;
     function trial(edge: number, value: number) {
+        if (budget) budget.remaining--;
         const child = state.slice();
         child[edge] = value;
         if (!propagateState(p, child)) return;

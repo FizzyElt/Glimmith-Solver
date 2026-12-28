@@ -130,6 +130,27 @@ function checkRelations(ctx: SolverContext, board: Board) {
     for (const { a, b, same } of links) if (!same && find(a) === find(b)) return false;
     const possible = ctx.possibleRegions();
     const closed = closedRegions(ctx);
+    // If all other regions are closed, a Twins pair must tile the remaining cells.
+    if (
+        !ctx.candidates &&
+        ctx.facts.RegionCount === closed.size + 2 &&
+        closed.size &&
+        board.active.length <= 256
+    ) {
+        const pair = links.find(
+            ({ a, b, same }) => same && !closed.has(roots[a]!) && !closed.has(roots[b]!),
+        );
+        if (pair) {
+            const active = board.active.map((on, i) => on && !closed.has(roots[i]!));
+            const pool = twinPlacements(board, ctx, pair.a, active);
+            if (pool) {
+                const options = pool.filter(
+                    (p) => p.cells.includes(pair.a) && compatiblePlacement(ctx, p),
+                );
+                if (!forceCommonEdges(ctx, options)) return false;
+            }
+        }
+    }
     const fixed = new Map<number, { cells: number[]; key: string }>();
     const minimum = new Map<number, number>();
     for (const r of members) {

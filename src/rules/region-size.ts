@@ -71,7 +71,9 @@ function bounds(compiler: Compiler, min: number, max: number): Omit<Constraint, 
         },
         acceptsPlacement: (c) => accepts(c.cells.length),
         validate: ({ regions }) => regions.every((region) => accepts(region.length)),
-        propagate: (ctx) => propagateBounds(ctx, min, max),
+        propagate: (ctx) =>
+            propagateBounds(ctx, min, max) &&
+            (min < 4 || min === max || ctx.candidates !== undefined || minimumSpace(ctx, min)),
     };
 }
 
@@ -126,6 +128,48 @@ export function propagateRegionExits(
         if (n >= min(i)) continue;
         if (exits[i] === 0) return false;
         if (exits[i] === 1 && !ctx.join(last[i]!)) return false;
+    }
+    return true;
+}
+
+// Every fragment must be able to grow to the minimum without crossing
+// a cut to one of its own neighbors. Test each exit by omitting its root.
+function minimumSpace(ctx: SolverContext, min: number) {
+    const { roots, sizes } = ctx.regions;
+    const neighbors = Array.from(roots, () => new Map<number, number>());
+    const cuts = Array.from(roots, () => [] as number[]);
+    for (const [i, { a, b }] of ctx.board.edges.entries()) {
+        const x = roots[a]!,
+            y = roots[b]!;
+        if (x === y) continue;
+        if (ctx.edge(i) === Unknown) {
+            neighbors[x]!.set(y, i);
+            neighbors[y]!.set(x, i);
+        } else {
+            cuts[x]!.push(y);
+            cuts[y]!.push(x);
+        }
+    }
+    const seen = new Int32Array(roots.length);
+    let stamp = 0;
+    for (const [r, n] of sizes.entries()) {
+        if (!n || n >= min) continue;
+        for (const [skip, edge] of neighbors[r]!) {
+            stamp++;
+            seen[r] = seen[skip] = stamp;
+            for (const x of cuts[r]!) seen[x] = stamp;
+            const queue = [r];
+            let space = n;
+            outer: for (const x of queue)
+                for (const y of neighbors[x]!.keys()) {
+                    if (seen[y] === stamp) continue;
+                    seen[y] = stamp;
+                    space += sizes[y]!;
+                    if (space >= min) break outer;
+                    queue.push(y);
+                }
+            if (space < min && !ctx.join(edge)) return false;
+        }
     }
     return true;
 }

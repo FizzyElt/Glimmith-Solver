@@ -166,3 +166,16 @@ test("joins merge known regions and cuts split possible regions independently", 
     assert.equal(ctx.regions, joined);
     assert.deepEqual([...ctx.possibleRegions().sizes], [2, 0, 1]);
 });
+
+test("switching search order before a late first answer enumerates each solution once", () => {
+    const p = line(11);
+    const late: Constraint = {
+        name: "Late",
+        validate: ({ state }) => state[0] === Separated && state[1] === Separated,
+    };
+    const results = [...solutions({ ...p, constraints: [...p.constraints, late] })];
+    assert.equal(results.length, 256);
+    assert.equal(new Set(results.map(labels=>labels.join())).size, 256);
+    assert.ok(results.every(labels=>labels[0]!==labels[1] && labels[1]!==labels[2]));
+    assert.deepEqual(p.initial, new Uint8Array(10));
+});

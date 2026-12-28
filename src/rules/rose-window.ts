@@ -37,7 +37,7 @@ export const roseWindow = definePlugin(
             compiler.addFact("RegionCount", symbols.filter((s) => s.kind === kind).length);
         return {
             ...symbolSets(bits, required, compiler),
-            probeEdges: colors.size > 1 && symbols.length > 2 * colors.size ? 150 : false,
+            probeEdges: colors.size > 1 && symbols.length > 2 * colors.size ? 300 : false,
         };
     },
 );

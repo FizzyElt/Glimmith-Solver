@@ -92,3 +92,31 @@ export function selectBranches(
         ]
     );
 }
+
+// Grow fragments with many fixed borders and few remaining exits first.
+// Only the order changes: both states of the chosen edge remain possible.
+export function growthEdge(ctx: BranchContext, fallback: number) {
+    const { roots } = ctx.regions;
+    const exits = new Int32Array(roots.length),
+        cuts = new Int32Array(roots.length);
+    for (const [i, { a, b }] of ctx.board.edges.entries()) {
+        const x = roots[a]!,
+            y = roots[b]!;
+        if (x === y) continue;
+        const counts = ctx.edge(i) === Separated ? cuts : exits;
+        counts[x]!++;
+        counts[y]!++;
+    }
+    const score = (r: number) => (cuts[r]! + 1) / exits[r]!;
+    let best = 0,
+        edge = fallback;
+    for (const [i, { a, b }] of ctx.board.edges.entries()) {
+        if (ctx.edge(i) !== Unknown) continue;
+        const weight = score(roots[a]!) + score(roots[b]!);
+        if (weight > best) {
+            best = weight;
+            edge = i;
+        }
+    }
+    return edge;
+}

@@ -5,18 +5,24 @@ import { Joined, Unknown, type Board } from "../engine/model.ts";
 import { makePlacement, transformCell, type Placement } from "../shapes.ts";
 import { fenceOptions } from "./palisade.ts";
 
-export function twinPlacements(board: Board, ctx: SolverContext, anchor: number) {
-    const { active, edges } = board;
+export function twinPlacements(
+    board: Board,
+    ctx: SolverContext,
+    anchor: number,
+    active = board.active,
+) {
+    const { edges } = board;
+    const remaining = active === board.active ? board : { ...board, active };
     const cells = active.flatMap((on, i) => (on ? [i] : []));
-    const neighbors = cellNeighbors(board);
+    const neighbors = cellNeighbors(board, (i) => active[edges[i]!.a]! && active[edges[i]!.b]!);
     const fixed = active.map((): number[] => []);
     for (const [i, { a, b }] of edges.entries()) {
-        if (ctx.edge(i) === Unknown) continue;
+        if (!active[a] || !active[b] || ctx.edge(i) === Unknown) continue;
         const sign = ctx.edge(i) === Joined ? 1 : -1;
         fixed[a]!.push(sign * (b + 1));
         fixed[b]!.push(sign * (a + 1));
     }
-    const fences = fenceOptions(board);
+    const fences = fenceOptions(remaining);
     const pool = new Map<string, Placement>();
     let budget = 10_000_000;
     const to = new Int32Array(active.length),
@@ -90,7 +96,7 @@ export function twinPlacements(board: Board, ctx: SolverContext, anchor: number)
             to.fill(-1);
             from.fill(-1);
             for (const i of cells) {
-                const j = transformCell(board, anchor, target, d, i);
+                const j = transformCell(remaining, anchor, target, d, i);
                 if (j === -1) continue;
                 to[i] = j;
                 from[j] = i;

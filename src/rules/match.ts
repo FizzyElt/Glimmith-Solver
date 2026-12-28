@@ -1,14 +1,18 @@
 import { Schema } from "effect";
 
+import type { BranchContext } from "../engine/branches.ts";
+
+import { Joined, Separated, Unknown } from "../engine/model.ts";
 import { definePlugin } from "../engine/plugin.ts";
-import { shapeKey } from "../shapes.ts";
+import { shapeKey, type Placement } from "../shapes.ts";
 import { localOptions } from "./area-options.ts";
 import { closedRegions } from "./closed-regions.ts";
 import { inferMatchPlacements } from "./match-placements.ts";
-import { compatiblePlacement, forceCommonEdges } from "./placement-branch.ts";
+import { compatiblePlacement, forceCommonEdges, placementBranch } from "./placement-branch.ts";
 import { placementsByCell } from "./placement-cover.ts";
 import { propagateBounds } from "./region-size.ts";
 import { copies } from "./shape-pair.ts";
+import { twinPlacements } from "./twin-placements.ts";
 
 export const match = definePlugin(
     "Match",
@@ -19,7 +23,51 @@ export const match = definePlugin(
         const { board } = compiler;
         const count = board.active.filter(Boolean).length;
         const local = localOptions(board);
+        const known = new WeakMap<BranchContext, Placement[][]>();
         return {
+            *suggest(ctx) {
+                if (ctx.candidates || count > 128) return;
+                const fixed = known.get(ctx);
+                if (fixed) {
+                    const best = fixed
+                        .filter((options) => options.length > 1)
+                        .sort((a, b) => a.length - b.length)[0];
+                    if (best && best.length <= 64)
+                        yield { preferred: true, branches: best.map(placementBranch) };
+                    return;
+                }
+                // Before the shape is known, small divisors are hints only.
+                // Try one edge of a promising placement, retaining its opposite.
+                const tried = new Set<string>();
+                for (let size = 1; size <= 5; size++) {
+                    if (count % size) continue;
+                    for (const p of local.around(board.active.indexOf(true), size) ?? []) {
+                        if (tried.has(p.key) || !compatiblePlacement(ctx, p)) continue;
+                        tried.add(p.key);
+                        const byCell = placementsByCell(
+                            board,
+                            copies(board, p.cells).filter((q) => compatiblePlacement(ctx, q)),
+                        );
+                        if (board.active.some((on, i) => on && !byCell[i]!.length)) continue;
+                        const best = byCell
+                            .filter((opts) => opts.length)
+                            .sort((a, b) => a.length - b.length)[0]!;
+                        const next = placementBranch(best[0]!).assignments.find(
+                            (a) => ctx.edge(a.edge) === Unknown,
+                        );
+                        if (!next) continue;
+                        const opposite = next.value === Joined ? Separated : Joined;
+                        yield {
+                            preferred: true,
+                            branches: [
+                                { assignments: [{ edge: next.edge, value: opposite }] },
+                                { assignments: [next] },
+                            ],
+                        };
+                        return;
+                    }
+                }
+            },
             validate({ regions, shapeOf }) {
                 const key = shapeOf(regions[0]![0]!);
                 return regions.every((cells) => shapeOf(cells[0]!) === key);
@@ -28,6 +76,12 @@ export const match = definePlugin(
                 // One piece fixes the orientations available everywhere, even on other islands.
                 const piece = local.pieces.values().next().value?.[0];
                 const size = facts.FixedArea;
+                if (facts.RegionCount === 2 && board.active.length <= 256) {
+                    const ctx = initialContext();
+                    if (!ctx) return [];
+                    const pool = twinPlacements(board, ctx, board.active.indexOf(true));
+                    if (pool) return pool;
+                }
                 if (piece) {
                     if (8 * count * piece.cells.length <= 250_000)
                         return copies(board, piece.cells);
@@ -67,6 +121,7 @@ export const match = definePlugin(
                         compatiblePlacement(ctx, p),
                     );
                     const byCell = placementsByCell(board, placements);
+                    known.set(ctx, byCell);
                     return board.active.every((on, i) => !on || forceCommonEdges(ctx, byCell[i]!));
                 }
                 if (ctx.candidates) {
