@@ -123,3 +123,64 @@ test("twenty watchtowers alone determine the masked board with long diagonal det
     assert.equal(result.labels[22], result.labels[33]);
     assert.notEqual(result.labels[22], result.labels[32]);
 });
+
+test("bounded tower covers preserve every partition with overlapping clues", () => {
+    const input = { ...base, rules: [{ _tag: "RegionRange", min: 2, max: 7 }] };
+    const all = [...solutions(decodePuzzle(input))];
+    for (const a of [1, 2, 3, 4])
+        for (const b of [1, 2, 3, 4]) {
+            const expected = all.filter(
+                (l) =>
+                    new Set([l[0], l[1], l[3], l[4]]).size === a &&
+                    new Set([l[1], l[2], l[4], l[5]]).size === b,
+            );
+            const p = decodePuzzle({ ...input, clues: [tower(a), tower(b, [2, 1])] });
+            assert.deepEqual(
+                [...solutions(p)].map((l) => l.join()).sort(),
+                expected.map((l) => l.join()).sort(),
+            );
+        }
+});
+
+test("0985 resolves every edge from the bounded watchtower covers", () => {
+    const p = decodePuzzle({
+        ...base,
+        board: {
+            width: 8,
+            height: 8,
+            mask: [
+                "########",
+                "##.#####",
+                "########",
+                "########",
+                "###.####",
+                "######.#",
+                "#.######",
+                ".#######",
+            ],
+        },
+        rules: [{ _tag: "RegionRange", min: 4, max: 7 }],
+        clues: [
+            tower(2, [4, 1]),
+            tower(2, [3, 2]),
+            tower(3, [7, 2]),
+            tower(2, [4, 3]),
+            tower(2, [5, 3]),
+            tower(1, [8, 3]),
+            tower(2, [6, 4]),
+            tower(2, [7, 4]),
+            tower(2, [3, 5]),
+            tower(3, [5, 6]),
+            tower(2, [6, 6]),
+            tower(1, [1, 7]),
+            tower(3, [6, 7]),
+            tower(2, [4, 8]),
+        ],
+    });
+    const state = p.initial.slice();
+    assert.ok(propagate(p, state));
+    assert.ok(!state.includes(0));
+    const result = solve(p);
+    assert.equal(result.status, "unique");
+    assert.equal(Math.max(...result.labels), 10);
+});

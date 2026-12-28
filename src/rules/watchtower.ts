@@ -4,7 +4,9 @@ import type { SolverContext } from "../engine/context.ts";
 
 import { type Board, Separated } from "../engine/model.ts";
 import { definePlugin, edgeFields } from "../engine/plugin.ts";
+import { towerCovers, type Tower } from "./tower-cover.ts";
 
+const towers = new WeakMap<Board, Tower[]>();
 const twoRegionSquares = new WeakMap<Board, number[][]>();
 export function towerSquares(board: Board): readonly number[][] {
     return twoRegionSquares.get(board) ?? [];
@@ -87,6 +89,10 @@ export const watchtower = definePlugin(
         if (!cells.length) throw new Error("Invalid Watchtower vertex");
         if (!claim("vertex:" + x + "," + y, "Watchtower"))
             throw new Error("Duplicate Watchtower vertex");
+        const clues = towers.get(board) ?? [];
+        const first = !clues.length;
+        clues.push({ cells, count });
+        towers.set(board, clues);
         if (count === 2 && cells.length === 4) {
             const squares = twoRegionSquares.get(board) ?? [];
             squares.push([cells[0]!, cells[1]!, cells[3]!, cells[2]!]);
@@ -108,6 +114,12 @@ export const watchtower = definePlugin(
             })),
         );
         return {
+            fallbackPlacements(facts, initialContext) {
+                const range = facts.AreaRange;
+                if (!first || !range || range.max > 7 || board.active.length > 64) return;
+                const ctx = initialContext();
+                return ctx ? towerCovers(ctx, clues, range.min, range.max) : [];
+            },
             validate: ({ labels }) => new Set(cells.map((c) => labels[c])).size === count,
             propagate(ctx) {
                 const { roots } = ctx.regions;
