@@ -672,6 +672,9 @@ export function Settings() {
                         拼塊<span>{Object.keys(d.pieces).length}</span>
                     </div>
                     <div {...stylex.props(s.row, s.between, s.small)}>
+                        羅盤<span>{Object.keys(d.compasses).length}</span>
+                    </div>
+                    <div {...stylex.props(s.row, s.between, s.small)}>
                         圍欄<span>{Object.keys(d.fences).length}</span>
                     </div>
                     <div {...stylex.props(s.row, s.between, s.small)}>

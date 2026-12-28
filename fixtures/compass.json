@@ -1,0 +1,18 @@
+{
+    "version": 1,
+    "board": {
+        "width": 7,
+        "height": 7,
+        "mask": ["#######", "#######", "####.##", "##.####", "#######", "#######", ".######"]
+    },
+    "rules": [],
+    "clues": [
+        { "_tag": "Compass", "cell": [5, 0], "counts": { "Right": 2 } },
+        { "_tag": "Compass", "cell": [1, 1], "counts": { "Right": 2 } },
+        { "_tag": "Compass", "cell": [5, 3], "counts": { "Down": 2 } },
+        { "_tag": "Compass", "cell": [1, 5], "counts": { "Left": 4 } },
+        { "_tag": "Compass", "cell": [1, 6], "counts": { "Left": 2 } },
+        { "_tag": "Compass", "cell": [3, 6], "counts": { "Up": 2, "Left": 0, "Right": 0 } }
+    ],
+    "givens": []
+}

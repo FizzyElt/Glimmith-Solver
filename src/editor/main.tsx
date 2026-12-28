@@ -27,9 +27,10 @@ import {
 } from "lucide-react";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import "@fontsource-variable/noto-sans-tc";
 
 import { kinds } from "../rules/rose-window.ts";
+import "@fontsource-variable/noto-sans-tc";
+
 import {
     Board,
     RoseIcon,
@@ -38,6 +39,7 @@ import {
     InequalityIcon,
     DifferenceIcon,
 } from "./Board.tsx";
+import { CompassIcon, CompassPicker } from "./Compass.tsx";
 import { canCycleTool, isComparison } from "./model.ts";
 import { FencePicker, FenceIcon, names } from "./Palisade.tsx";
 import { isRose, roseLabels } from "./roses.ts";
@@ -81,12 +83,19 @@ const dockItems = [
     ],
     ["rose", "窗花", "R", null, "每區須含每種已放置的窗花各一個"],
     ["palisade", "圍欄", "P", <FenceIcon pattern="corner" />, "選擇圍欄形狀，再點擊或拖曳格子"],
+    [
+        "compass",
+        "羅盤",
+        "G",
+        <CompassIcon size={23} counts={{ Right: 2 }} />,
+        "輸入同區各方向格數，留白不限，再點擊格子",
+    ],
     ["area", "面積", "A", <Hash size={19} />, "點擊或懸停格子後直接按數字鍵輸入面積"],
     ["piece", "拼塊", "B", <Puzzle size={19} />, "點選格子繪製形狀，Shift+點擊可重複貼上"],
     ["erase", "橡皮擦", "E", <Eraser size={19} />, "點擊格心或邊界清除標記"],
 ] as const;
 
-const groupBreakAfter = new Set([2, 7, 11]);
+const groupBreakAfter = new Set([2, 7, 12]);
 
 function RosePicker() {
     const tool = useSelector(editorStore, (snap) => snap.context.tool);
@@ -185,6 +194,7 @@ function TopBar({
             Object.keys(d.towers).length ||
             Object.keys(d.roses).length ||
             Object.keys(d.pieces).length ||
+            Object.keys(d.compasses).length ||
             Object.keys(d.fences).length ||
             Object.keys(d.areas).length,
         ),
@@ -209,7 +219,7 @@ function TopBar({
 
     return (
         <header {...stylex.props(s.topBar)}>
-            <div {...stylex.props(s.island)}>
+            <div {...stylex.props(s.island, samplesOpen && s.menuOpen)}>
                 <div {...stylex.props(s.brandGroup)}>
                     <svg width="24" height="27" viewBox="0 0 34 38" aria-hidden>
                         <path fill="#b9a2ff" d="M17 0 32 9 17 17 2 9Z" />
@@ -481,6 +491,7 @@ function ToolDock() {
                     <RosePicker />
                 </div>
             )}
+            {tool === "compass" && <CompassPicker />}
             {tool === "palisade" && (
                 <div {...stylex.props(s.popover)}>
                     <FencePicker />
@@ -753,6 +764,11 @@ function App() {
                 } else {
                     editorStore.trigger.selectTool({ tool: ctx.lastRose });
                 }
+                return;
+            }
+            if (lower === "g") {
+                e.preventDefault();
+                editorStore.trigger.selectTool({ tool: "compass" });
                 return;
             }
             if (lower === "p") {

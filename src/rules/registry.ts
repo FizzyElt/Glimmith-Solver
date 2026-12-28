@@ -1,5 +1,6 @@
 import { area } from "./area.ts";
 import { loopPattern, brickPattern } from "./border-pattern.ts";
+import { compass } from "./compass.ts";
 import { difference } from "./difference.ts";
 import { differentiation } from "./differentiation.ts";
 import { inequality } from "./inequality.ts";
@@ -18,6 +19,7 @@ import { watchtower } from "./watchtower.ts";
 
 export const plugins = [
     area,
+    compass,
     loopPattern,
     brickPattern,
     differentiation,

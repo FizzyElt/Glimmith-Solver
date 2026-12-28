@@ -1,3 +1,5 @@
+import type { CompassCounts } from "../rules/compass.ts";
+
 import { decodePuzzle } from "../puzzle.ts";
 import { patternNames, type Pattern } from "../rules/palisade.ts";
 import { kinds, type RoseKind } from "../rules/rose-window.ts";
@@ -12,6 +14,7 @@ export type Tool =
     | RoseKind
     | Mark
     | "palisade"
+    | "compass"
     | "area"
     | "piece"
     | "cell"
@@ -135,6 +138,7 @@ export function flipShape(rows: string[]): string[] {
 
 export interface Draft {
     towers: Record<string, number>;
+    compasses: Record<string, CompassCounts>;
     areas: Record<string, number>;
     fences: Record<string, Pattern>;
     pieces: Record<string, string[]>;
@@ -200,11 +204,22 @@ export function resize(
         const { x, y } = position(key);
         return rows[y]?.[x] === "#";
     };
+    const compasses = Object.fromEntries(Object.entries(d.compasses).filter(inside));
     const areas = Object.fromEntries(Object.entries(d.areas).filter(inside));
     const fences = Object.fromEntries(Object.entries(d.fences).filter(inside));
     const pieces = Object.fromEntries(Object.entries(d.pieces).filter(inside));
     const roses = Object.fromEntries(Object.entries(d.roses).filter(inside));
-    return { ...d, rows, towers: shiftTowers(d, rows), marks, roses, pieces, fences, areas };
+    return {
+        ...d,
+        rows,
+        towers: shiftTowers(d, rows),
+        marks,
+        roses,
+        pieces,
+        fences,
+        areas,
+        compasses,
+    };
 }
 
 export function expandSide(d: Draft, side: BoardSide, delta: 1 | -1): Draft {
@@ -259,6 +274,7 @@ export function expandSide(d: Draft, side: BoardSide, delta: 1 | -1): Draft {
         rows,
         marks,
         towers: shiftTowers(d, rows, dx, dy),
+        compasses: shiftCells(d.compasses),
         areas: shiftCells(d.areas),
         fences: shiftCells(d.fences),
         pieces: shiftCells(d.pieces),
@@ -288,6 +304,10 @@ export function toJSON(d: Draft) {
     for (const [key, count] of Object.entries(d.towers)) {
         const { x, y } = position(key);
         clues.push({ _tag: "Watchtower" as const, vertex: [x, y], count });
+    }
+    for (const [key, counts] of Object.entries(d.compasses)) {
+        const { x, y } = position(key);
+        clues.push({ _tag: "Compass" as const, cell: [x, y], counts });
     }
     for (const [key, size] of Object.entries(d.areas)) {
         const { x, y } = position(key);
@@ -330,12 +350,17 @@ export function fromJSON(input: unknown): Draft {
     const { board, clues, givens, rules } = input as ReturnType<typeof toJSON>;
     const towers: Draft["towers"] = {};
     const marks: Draft["marks"] = {};
+    const compasses: Draft["compasses"] = {};
     const areas: Draft["areas"] = {};
     const fences: Draft["fences"] = {};
     const pieces: Draft["pieces"] = {};
     for (const edge of [...givens, ...clues]) {
         if ("vertex" in edge && edge.vertex !== undefined) {
             towers[edge.vertex.join(",")] = edge.count;
+            continue;
+        }
+        if ("counts" in edge) {
+            compasses[edge.cell.join(",")] = edge.counts;
             continue;
         }
         if ("size" in edge) {
@@ -376,6 +401,7 @@ export function fromJSON(input: unknown): Draft {
         rows: board.mask ?? Array<string>(height).fill("#".repeat(width)),
         marks,
         towers,
+        compasses,
         areas,
         fences,
         pieces,

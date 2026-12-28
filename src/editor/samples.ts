@@ -2,6 +2,7 @@ import antiTwins from "../../fixtures/anti-twins.json" with { type: "json" };
 import area from "../../fixtures/area.json" with { type: "json" };
 import basic from "../../fixtures/basic.json" with { type: "json" };
 import brickPattern from "../../fixtures/brick-pattern.json" with { type: "json" };
+import compass from "../../fixtures/compass.json" with { type: "json" };
 import difference from "../../fixtures/difference.json" with { type: "json" };
 import differentiation from "../../fixtures/differentiation.json" with { type: "json" };
 import inequality from "../../fixtures/inequality.json" with { type: "json" };
@@ -36,6 +37,7 @@ export const samples: SampleEntry[] = [
     { id: "difference", name: "差值", description: "10×10 形狀池與面積差", data: difference },
     { id: "inequality", name: "不等號", description: "至多 3 × 差異化", data: inequality },
     { id: "watchtower", name: "望塔", description: "交點接觸的區域數", data: watchtower },
+    { id: "compass", name: "羅盤", description: "同區各方向的格數", data: compass },
     { id: "palisade", name: "圍欄", description: "邊界數量提示", data: palisade },
     { id: "rose-palisade", name: "窗花 × 圍欄", description: "雙重格內規則", data: rosePalisade },
     { id: "area", name: "面積數字", description: "區域格數提示", data: area },

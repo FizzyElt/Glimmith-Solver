@@ -101,6 +101,11 @@ test("small screens keep the board and settings in reach without outer scrollbar
     await openSettings(page);
     await page.getByLabel("增加寬度").click();
     await expect(page.getByText("36 / 36")).toBeVisible();
+    await page.getByRole("button", { name: "關閉設定" }).click();
+    await page.getByRole("button", { name: "載入範例" }).click();
+    await page.getByRole("menuitem", { name: /羅盤/ }).click();
+    await page.getByRole("button", { name: "求解", exact: true }).click();
+    await expect(page.getByRole("status")).toContainText("唯一解");
 });
 
 test("draw, erase and solve a rose window", async ({ page }) => {
@@ -442,6 +447,7 @@ test("keyboard shortcuts, hover-to-type area, click-to-toggle, samples menu and 
             [x, y] as [number, number],
         );
 
+    await expect(board).toBeVisible();
     // Ctrl+Enter solves and Escape returns to editing
     await page.keyboard.press("Control+Enter");
     await expect(status).toContainText("唯一解");
@@ -496,8 +502,8 @@ test("4-side board expansion and shape dialog rotate/delete", async ({ page }) =
     await openSettings(page);
     await page.getByRole("button", { name: "增加上側" }).click();
     await page.getByRole("button", { name: "增加左側" }).click();
-    await expect(page.getByLabel("寬度", { exact: true })).toHaveValue("7");
-    await expect(page.getByLabel("高度", { exact: true })).toHaveValue("6");
+    await expect(page.getByLabel("寬度", { exact: true })).toHaveValue("6");
+    await expect(page.getByLabel("高度", { exact: true })).toHaveValue("7");
     await page.getByRole("button", { name: "關閉設定" }).click();
 
     await page.keyboard.press("b");
@@ -645,4 +651,26 @@ test("difference supports zero, editing, removal and the shape pool example", as
     await click("求解");
     await expect(page.getByRole("status")).toContainText("29 個區域");
     await expect(page.getByRole("status")).toContainText("唯一解");
+});
+
+test("compass distinguishes a blank direction from zero", async ({ page }) => {
+    await page.goto("/");
+    await page.getByRole("button", { name: "新盤面", exact: true }).click();
+    await page.getByRole("button", { name: "羅盤", exact: true }).click();
+    await page.getByLabel("羅盤右").fill("");
+    await page.getByLabel("羅盤左").fill("0");
+    await page.getByLabel("羅盤上").fill("2");
+    const board = page.getByLabel("盤面", { exact: true });
+    const { x, y } = await board.evaluate((el) => {
+        const p = new DOMPoint(120, 200).matrixTransform((el as SVGSVGElement).getScreenCTM()!);
+        return { x: p.x, y: p.y };
+    });
+    await page.mouse.click(x, y);
+    await page.mouse.move(0, 0);
+    await expect(board.getByLabel("上2")).toBeVisible();
+    await expect(board.getByLabel("左0")).toBeVisible();
+    await expect(board.getByLabel("右2")).toHaveCount(0);
+    await page.mouse.click(x, y, { button: "right" });
+    await page.mouse.move(0, 0);
+    await expect(board.getByLabel("左0")).toHaveCount(0);
 });

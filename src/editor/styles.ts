@@ -1,6 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 
 const mobile = "@media (max-width: 760px)";
+const narrow = "@media (max-width: 520px)";
 const line = "1px solid #2b3142";
 const glassBorder = "1px solid rgba(130, 142, 178, 0.22)";
 const glassBg = "rgba(24, 27, 38, 0.86)";
@@ -27,7 +28,7 @@ export const s = stylex.create({
         gridTemplateRows: "minmax(0, 1fr)",
         placeItems: "center",
         boxSizing: "border-box",
-        paddingTop: { default: 74, [mobile]: 66 },
+        paddingTop: { default: 74, [mobile]: 66, [narrow]: 118 },
         paddingBottom: { default: 152, [mobile]: 138 },
         paddingInline: { default: 28, [mobile]: 14 },
         backgroundImage: "radial-gradient(#2d3246 1px, transparent 1px)",
@@ -66,11 +67,16 @@ export const s = stylex.create({
         display: "flex",
         alignItems: "center",
         justifyContent: "space-between",
+        flexDirection: { default: "row", [narrow]: "column" },
         gap: 8,
         pointerEvents: "none",
         zIndex: 20,
     },
     island: {
+        position: "relative",
+        boxSizing: "border-box",
+        width: { default: "auto", [narrow]: "100%" },
+        justifyContent: { default: "normal", [narrow]: "space-between" },
         display: "inline-flex",
         alignItems: "center",
         gap: { default: 6, [mobile]: 3 },
@@ -83,8 +89,9 @@ export const s = stylex.create({
         pointerEvents: "auto",
         maxWidth: "100%",
     },
+    menuOpen: { zIndex: 1 },
     menuAnchor: {
-        position: "relative",
+        position: { default: "relative", [narrow]: "static" },
         display: "inline-flex",
     },
     menu: {
@@ -312,7 +319,7 @@ export const s = stylex.create({
     },
     drawer: {
         position: "fixed",
-        top: { default: 68, [mobile]: 60 },
+        top: { default: 68, [mobile]: 60, [narrow]: 112 },
         right: { default: 16, [mobile]: 10 },
         bottom: { default: 78, [mobile]: 70 },
         width: { default: 300, [mobile]: "min(300px, calc(100vw - 20px))" },
@@ -396,6 +403,7 @@ export const s = stylex.create({
         borderRadius: 8,
         marginTop: 5,
     },
+    compassField: { width: 64, height: 32, paddingInline: 6, marginTop: 0 },
     areaPicker: {
         marginTop: 0,
         width: 132,

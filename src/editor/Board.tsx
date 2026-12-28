@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 
 import type { RoseKind } from "../rules/rose-window.ts";
 
+import { CompassIcon } from "./Compass.tsx";
 import { addShape, hasVertex, id, isMark, isComparison, type Comparison } from "./model.ts";
 import { FenceIcon, names } from "./Palisade.tsx";
 import { isRose } from "./roses.ts";
@@ -179,6 +180,7 @@ export function Board() {
     const draft = useSelector(editorStore, (snap) => snap.context.draft);
     const differenceValue = useSelector(editorStore, (s) => s.context.differenceValue);
     const towerCount = useSelector(editorStore, (s) => s.context.towerCount);
+    const compass = useSelector(editorStore, (snap) => snap.context.compass);
     const pattern = useSelector(editorStore, (snap) => snap.context.pattern);
     const lastPiece = useSelector(editorStore, (snap) => snap.context.lastPiece);
     const areaValue = useSelector(editorStore, (snap) => snap.context.areaValue);
@@ -396,7 +398,11 @@ export function Board() {
         const symbol =
             stroke?.erase || tool === "erase"
                 ? center
-                : rose || tool === "area" || tool === "piece" || tool === "palisade";
+                : rose ||
+                  tool === "compass" ||
+                  tool === "area" ||
+                  tool === "piece" ||
+                  tool === "palisade";
         if (symbol && !active(x, y)) {
             setHover("");
             return;
@@ -583,13 +589,25 @@ export function Board() {
                 label = labels?.[i],
                 lit = !labels && hover === x + ":" + y;
             const location = [x, y].join(",");
+            const counts = draft.compasses[location];
             const area = draft.areas[location];
             const fence = draft.fences[location];
             const shape = draft.pieces[location];
             const kind = draft.roses[location];
-            const hasCellSymbol = Boolean(area || fence || shape || kind);
+            const hasCellSymbol = Boolean(counts || area || fence || shape || kind);
             const eraseCellTarget = lit && erasing && hasCellSymbol;
 
+            const previewCompass = lit && !erasing && on && tool === "compass";
+            if (counts || previewCompass)
+                symbols.push(
+                    <g
+                        key={"compass" + i}
+                        transform={`translate(${x * 80} ${y * 80})`}
+                        opacity={eraseCellTarget ? 0.35 : previewCompass ? 0.65 : 1}
+                    >
+                        <CompassIcon counts={previewCompass ? compass : counts!} />
+                    </g>,
+                );
             if (area)
                 symbols.push(
                     <text

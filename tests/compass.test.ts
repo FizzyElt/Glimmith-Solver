@@ -1,0 +1,73 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+import sample from "../fixtures/compass.json" with { type: "json" };
+import { expandSide, fromJSON, resize } from "../src/editor/model.ts";
+import { decodePuzzle } from "../src/puzzle.ts";
+import { solutions, solve } from "../src/solver.ts";
+
+const base = { version: 1, board: { width: 3, height: 3 }, clues: [], rules: [], givens: [] };
+const clue = (counts: unknown, cell = [1, 1]) => ({ _tag: "Compass", cell, counts });
+
+test("compass counts full rows and columns on each side, including diagonals", () => {
+    const partitions = [...solutions(decodePuzzle(base))];
+    const sides = { Up: [0, 1, 2], Down: [6, 7, 8], Left: [0, 3, 6], Right: [2, 5, 8] };
+    for (const counts of [
+        { Up: 0 },
+        { Down: 2 },
+        { Left: 1, Right: 3 },
+        { Up: 1, Right: 2, Down: 3, Left: 1 },
+    ]) {
+        const expected = partitions.filter((labels) =>
+            Object.entries(counts).every(
+                ([key, n]) =>
+                    sides[key as keyof typeof sides].filter((i) => labels[i] === labels[4])
+                        .length === n,
+            ),
+        );
+        const actual = [...solutions(decodePuzzle({ ...base, clues: [clue(counts)] }))];
+        assert.deepEqual(actual.map((l) => l.join()).sort(), expected.map((l) => l.join()).sort());
+    }
+});
+
+test("7x7 compass spiral has the unique partition from 0517", () => {
+    assert.deepEqual(solve(decodePuzzle(sample)), {
+        status: "unique",
+        labels: ["1111122", "1333112", "4111011", "4101151", "4116151", "4416151", "0116111"]
+            .join("")
+            .split("")
+            .map(Number),
+    });
+    const draft = fromJSON(sample);
+    assert.deepEqual(expandSide(draft, "left", 1).compasses["4,6"], { Up: 2, Left: 0, Right: 0 });
+    assert.equal(resize(draft, 7, 7, { x: 3, y: 6, on: false }).compasses["3,6"], undefined);
+});
+
+test("blank compasses count for Solitary and numbered compasses filter shape placements", () => {
+    const line = { ...base, board: { width: 3, height: 1 } };
+    const solitary = {
+        ...line,
+        rules: [{ _tag: "Solitary" }],
+        clues: [clue({}, [0, 0]), clue({ Left: 0 }, [2, 0])],
+    };
+    assert.deepEqual(solve(decodePuzzle(solitary)), { status: "unique", labels: [1, 1, 2] });
+    const pool = {
+        ...line,
+        rules: [{ _tag: "ShapePool", shapes: [["#"], ["##"]] }],
+        clues: [clue({ Left: 1 }, [1, 0])],
+    };
+    assert.deepEqual(solve(decodePuzzle(pool)), { status: "unique", labels: [1, 1, 2] });
+    assert.equal(
+        solve(decodePuzzle({ ...line, clues: [clue({ Right: 2 }, [1, 0])] })).status,
+        "unsatisfiable",
+    );
+});
+
+test("rejects invalid directions, counts, locations and overlapping symbols", () => {
+    for (const counts of [{ North: 1 }, { Left: -1 }, { Up: 1.5 }, { Right: "0" }])
+        assert.throws(() => decodePuzzle({ ...base, clues: [clue(counts)] }));
+    assert.throws(() => decodePuzzle({ ...sample, clues: [clue({}, [4, 2])] }));
+    assert.throws(() =>
+        decodePuzzle({ ...base, clues: [clue({}), { _tag: "Area", cell: [1, 1], size: 1 }] }),
+    );
+});

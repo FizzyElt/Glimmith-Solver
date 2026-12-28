@@ -1,5 +1,6 @@
 import { createStore } from "@xstate/store-react";
 
+import type { CompassCounts } from "../rules/compass.ts";
 import type { Pattern } from "../rules/palisade.ts";
 import type { RoseKind } from "../rules/rose-window.ts";
 import type { solve } from "../solver.ts";
@@ -59,6 +60,7 @@ export interface EditorContext {
     tool: Tool;
     lastRose: RoseKind;
     differenceValue: number;
+    compass: CompassCounts;
     towerCount: number;
     pattern: Pattern;
     lastPiece: string[] | null;
@@ -153,6 +155,7 @@ export function createEditorStore(initialDraft: Draft = fromJSON(mixed)) {
             tool: "cell",
             lastRose: "red",
             differenceValue: 1,
+            compass: { Right: 2 },
             towerCount: 2,
             pattern: "corner",
             lastPiece: null,
@@ -205,6 +208,10 @@ export function createEditorStore(initialDraft: Draft = fromJSON(mixed)) {
             setPattern: (ctx, event: { pattern: Pattern }): EditorContext => ({
                 ...ctx,
                 pattern: event.pattern,
+            }),
+            setCompass: (ctx, event: { counts: CompassCounts }): EditorContext => ({
+                ...ctx,
+                compass: event.counts,
             }),
             setAreaValue: (ctx, event: { value: number }): EditorContext => ({
                 ...ctx,
@@ -289,6 +296,7 @@ export function createEditorStore(initialDraft: Draft = fromJSON(mixed)) {
                 const rose = isRose(tool);
                 if (erase) {
                     if (
+                        !(location in draft.compasses) &&
                         !(location in draft.areas) &&
                         !(location in draft.fences) &&
                         !(location in draft.pieces) &&
@@ -311,6 +319,9 @@ export function createEditorStore(initialDraft: Draft = fromJSON(mixed)) {
                         };
                     }
                 }
+                const compasses = { ...draft.compasses };
+                if (tool === "compass" && !erase) compasses[location] = ctx.compass;
+                else delete compasses[location];
                 const areas = { ...draft.areas };
                 if (tool === "area" && !erase) areas[location] = areaValue;
                 else delete areas[location];
@@ -320,7 +331,8 @@ export function createEditorStore(initialDraft: Draft = fromJSON(mixed)) {
                 const pieces = { ...draft.pieces };
                 delete pieces[location];
                 const roses = { ...draft.roses };
-                if (erase || tool === "palisade" || tool === "area") delete roses[location];
+                if (erase || tool === "compass" || tool === "palisade" || tool === "area")
+                    delete roses[location];
                 else if (rose) roses[location] = tool;
 
                 const nextSelectedArea =
@@ -334,16 +346,23 @@ export function createEditorStore(initialDraft: Draft = fromJSON(mixed)) {
                         ? { digits: "", time: 0, cell: null }
                         : ctx.areaTyping;
 
-                return withDraft(ctx, { ...draft, roses, pieces, fences, areas }, pushHistory, {
-                    selectedArea: nextSelectedArea,
-                    areaTyping: nextTyping,
-                });
+                return withDraft(
+                    ctx,
+                    { ...draft, roses, pieces, fences, areas, compasses },
+                    pushHistory,
+                    {
+                        selectedArea: nextSelectedArea,
+                        areaTyping: nextTyping,
+                    },
+                );
             },
             setPiece: (ctx, event: { location: string; shape: string[] }): EditorContext => {
                 const { location, shape } = event;
                 const roses = { ...ctx.draft.roses };
                 delete roses[location];
+                const compasses = { ...ctx.draft.compasses };
                 const fences = { ...ctx.draft.fences };
+                delete compasses[location];
                 delete fences[location];
                 const areas = { ...ctx.draft.areas };
                 delete areas[location];
@@ -352,6 +371,7 @@ export function createEditorStore(initialDraft: Draft = fromJSON(mixed)) {
                     {
                         ...ctx.draft,
                         roses,
+                        compasses,
                         fences,
                         areas,
                         pieces: { ...ctx.draft.pieces, [location]: shape },
@@ -381,9 +401,11 @@ export function createEditorStore(initialDraft: Draft = fromJSON(mixed)) {
                 }
                 const roses = { ...ctx.draft.roses };
                 const pieces = { ...ctx.draft.pieces };
+                const compasses = { ...ctx.draft.compasses };
                 const fences = { ...ctx.draft.fences };
                 delete roses[targetCell];
                 delete pieces[targetCell];
+                delete compasses[targetCell];
                 delete fences[targetCell];
                 return withDraft(
                     ctx,
@@ -391,6 +413,7 @@ export function createEditorStore(initialDraft: Draft = fromJSON(mixed)) {
                         ...ctx.draft,
                         roses,
                         pieces,
+                        compasses,
                         fences,
                         areas: { ...ctx.draft.areas, [targetCell]: next.value },
                     },
@@ -507,6 +530,7 @@ export function createEditorStore(initialDraft: Draft = fromJSON(mixed)) {
                         towers: {},
                         roses: {},
                         areas: {},
+                        compasses: {},
                         fences: {},
                         pieces: {},
                         pool: false,
@@ -552,6 +576,7 @@ export function createEditorStore(initialDraft: Draft = fromJSON(mixed)) {
                         towers: {},
                         roses: {},
                         areas: {},
+                        compasses: {},
                         fences: {},
                         pieces: {},
                     },
