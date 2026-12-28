@@ -24,4 +24,4 @@
 
 差異化要求相鄰區域面積不同，因而相鄰區域也必定異形。這與雙生衝突。若另已知等面積，所有共邊格都必須相連。此時每座孤島各成一區，不能據此推論全盤只有一區。相同加相異則能直接推出全盤只能有一區。
 
-執行 `node tests/inference.test.ts` 檢查循環依賴、註冊順序、自訂區域數規則與矛盾。測試使用 `createDecoder(plugins, [])` 關閉註冊的推論，對照 60 組 3×2 盤面的完整解集。執行 `node tests/match.test.ts` 驗證 14×12 範例可以在分支搜尋前確定全部區域。
+執行 `node --test tests/inference.test.ts` 檢查循環依賴、註冊順序、自訂區域數規則與矛盾。測試使用 `createDecoder(plugins, [])` 關閉註冊的推論，對照 60 組 3×2 盤面的完整解集。執行 `node --test tests/match.test.ts` 驗證 14×12 範例可以在分支搜尋前確定全部區域。

@@ -15,4 +15,4 @@
 
 ## 驗證
 
-執行 `pnpm dev fixtures/solitary-mismatch.json` 應得到唯一解。執行 `node tests/solitary.test.ts` 可驗證[完整分區與回退條件](../../tests/solitary.test.ts)。
+執行 `pnpm dev fixtures/solitary-mismatch.json` 應得到唯一解。執行 `node --test tests/solitary.test.ts` 可驗證[完整分區與回退條件](../../tests/solitary.test.ts)。

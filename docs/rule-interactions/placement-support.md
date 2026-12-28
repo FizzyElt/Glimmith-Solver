@@ -29,6 +29,6 @@
 
 ## 回歸驗證
 
-執行 `pnpm dev fixtures/area-differentiation.json` 可得到唯一解，共 22 區。執行 `node tests/area.test.ts` 可檢查[回歸測試](../../tests/area.test.ts)。
+執行 `pnpm dev fixtures/area-differentiation.json` 可得到唯一解，共 22 區。執行 `node --test tests/area.test.ts` 可檢查[回歸測試](../../tests/area.test.ts)。
 
 這題有 36 個面積線索。原本推論後剩 132 條未定邊，單把面積上限提高到 8 仍剩 117 條。結合候選相容性檢查與依工作量列舉後，全部 180 條邊都能在分支前確定。反轉線索順序也應得到相同分區。
