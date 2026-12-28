@@ -134,3 +134,63 @@ test("rose window and brick pattern determine six regions on the masked 11x12 bo
     const withoutBrick = decodePuzzle({ ...brick, rules: brick.rules.slice(0, 1) });
     assert.equal([...solutions(withoutBrick)].length, 7);
 });
+
+test("0999 pairs the colors across all 49 watchtower blocks", () => {
+    const symbols = [
+        { cell: [12, 0], kind: "green" },
+        { cell: [13, 0], kind: "purple" },
+        { cell: [10, 2], kind: "red" },
+        { cell: [11, 2], kind: "blue" },
+        { cell: [6, 4], kind: "green" },
+        { cell: [7, 4], kind: "yellow" },
+        { cell: [10, 4], kind: "red" },
+        { cell: [11, 4], kind: "green" },
+        { cell: [10, 5], kind: "purple" },
+        { cell: [6, 6], kind: "red" },
+        { cell: [7, 6], kind: "blue" },
+        { cell: [6, 7], kind: "yellow" },
+        { cell: [2, 8], kind: "blue" },
+        { cell: [3, 8], kind: "yellow" },
+        { cell: [8, 8], kind: "green" },
+        { cell: [9, 8], kind: "blue" },
+        { cell: [8, 9], kind: "yellow" },
+        { cell: [4, 10], kind: "green" },
+        { cell: [5, 10], kind: "purple" },
+        { cell: [10, 10], kind: "red" },
+        { cell: [11, 10], kind: "blue" },
+        { cell: [4, 11], kind: "yellow" },
+        { cell: [10, 11], kind: "purple" },
+        { cell: [0, 12], kind: "red" },
+        { cell: [1, 12], kind: "purple" },
+    ];
+    const p = decodePuzzle({
+        ...base,
+        board: { width: 14, height: 14 },
+        rules: [{ _tag: "RoseWindow", symbols }],
+        clues: Array.from({ length: 49 }, (_, i) => ({
+            _tag: "Watchtower",
+            vertex: [2 * (i % 7) + 1, 2 * Math.floor(i / 7) + 1],
+            count: 1,
+        })),
+    });
+    assert.equal(p.constraints.find((c) => c.placements)?.placements?.length, 5);
+    const result = solve(p);
+    assert.equal(result.status, "unique");
+    assert.equal(Math.max(...result.labels), 5);
+});
+
+test("paired rose paths leave unmarked cells free to extend either region", () => {
+    const colors = { r: "red", g: "green", b: "blue" } as const;
+    const symbols = Array.from("rgbgrrbbg", (c, i) => ({
+        kind: colors[c as keyof typeof colors],
+        cell: [i % 3, 1 + Math.floor(i / 3)],
+    }));
+    const p = decodePuzzle({
+        ...base,
+        board: { width: 3, height: 4 },
+        rules: [{ _tag: "RoseWindow", symbols }],
+        givens: [0, 1, 2].map((x) => ({ cell: [x, 2], direction: "Down", state: "Joined" })),
+    });
+    assert.ok(!p.constraints.some((c) => c.placements));
+    assert.equal(solve(p).status, "multiple");
+});

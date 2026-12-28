@@ -1,6 +1,7 @@
 import { Schema } from "effect";
 
 import { definePlugin, edgeFields } from "../engine/plugin.ts";
+import { rosePaths } from "./rose-paths.ts";
 import { symbolSets } from "./symbol-sets.ts";
 
 export const kinds = ["red", "blue", "yellow", "green", "purple"] as const;
@@ -37,6 +38,12 @@ export const roseWindow = definePlugin(
             compiler.addFact("RegionCount", symbols.filter((s) => s.kind === kind).length);
         return {
             ...symbolSets(bits, required, compiler),
+            fallbackPlacements(facts, initialContext) {
+                const count = facts.RegionCount;
+                if (!count || count < 3 || colors.size < 3 || board.active.length > 256) return;
+                const ctx = initialContext();
+                return ctx ? rosePaths(ctx, bits, required, count) : [];
+            },
             probeEdges: colors.size > 1 && symbols.length > 2 * colors.size ? 300 : false,
         };
     },
