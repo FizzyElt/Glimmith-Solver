@@ -4,6 +4,8 @@
 
 ## 快速開始
 
+開發者可先讀[求解器架構與核心流程](docs/solver-architecture.md)，從 3×3 範例了解邊狀態、推論、搜尋與驗證。再參考[規則交互推論紀錄](docs/rule-interactions/README.md)，了解多條規則如何共同排除候選與確定邊。
+
 使用 Node.js 26 和 pnpm，套件管理器版本見 [package.json](package.json)。在專案根目錄執行以下指令。
 
 ```sh
@@ -44,9 +46,9 @@ CLI 優先讀取已存在的檔案，其次比對公開 ID，再比對內部編�
 
 ## 文件導覽
 
-| 想做的事 | 文件 |
-| --- | --- |
-| 畫題、使用快捷鍵、匯入與備份 | [編輯器操作](docs/editor.md) |
-| 查找規則名稱、座標、JSON 範例 | [題目格式與規則速查](docs/puzzle-format.md) |
-| 呼叫求解器、執行測試、新增規則 | [開發指南](docs/development.md) |
-| 了解多條規則如何一起推論 | [規則交互推論](docs/rule-interactions/README.md) |
+| 想做的事                       | 文件                                             |
+| ------------------------------ | ------------------------------------------------ |
+| 畫題、使用快捷鍵、匯入與備份   | [編輯器操作](docs/editor.md)                     |
+| 查找規則名稱、座標、JSON 範例  | [題目格式與規則速查](docs/puzzle-format.md)      |
+| 呼叫求解器、執行測試、新增規則 | [開發指南](docs/development.md)                  |
+| 了解多條規則如何一起推論       | [規則交互推論](docs/rule-interactions/README.md) |
