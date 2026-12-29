@@ -2,7 +2,7 @@
 
 使用 Node.js 26 與 pnpm。執行 `pnpm install` 後，使用 `pnpm dev` 解內建範例，或執行 `pnpm dev path/to/puzzle.json` 讀取自己的題目。
 
-開發者可參考[規則交互推論紀錄](docs/rule-interactions/README.md)，了解多條規則如何共同排除候選與確定邊。
+開發者可先讀[求解器架構與核心流程](docs/solver-architecture.md)，從 3×3 範例了解邊狀態、推論、搜尋與驗證。再參考[規則交互推論紀錄](docs/rule-interactions/README.md)，了解多條規則如何共同排除候選與確定邊。
 
 ## 盤面編輯器
 
